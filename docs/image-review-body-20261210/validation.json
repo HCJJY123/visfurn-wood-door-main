@@ -1,0 +1,149 @@
+{
+  "dateBeijing": "2026-12-10",
+  "releaseState": "local candidate only; not pushed or deployed",
+  "baseGitSha": "952c78bd6d64b6e1ea4ac624da77e3d67c137ef7",
+  "changedPages": 48,
+  "changedPlacements": 108,
+  "uploadsUsedDeduplicated": 43,
+  "check": "Direct comparison of local, independently built baseline and candidate; third-party and non-GET requests blocked; no form sent.",
+  "staticBuild": {
+    "mode": "static",
+    "sourceImages": 1007,
+    "optimizedImages": 670,
+    "generatedFiles": 2139,
+    "outputBytes": 59492010,
+    "htmlPages": 182,
+    "warnings": []
+  },
+  "browserChecks": {
+    "pages": 48,
+    "changed_slots": 108,
+    "candidatePageWidths": 144,
+    "baselinePageWidths": 144,
+    "candidateSlotWidths": 324,
+    "renderErrors": [],
+    "missingOrDecodeFailures": [],
+    "addedOverflow": [],
+    "knownOverflow": [
+      [
+        "blog/apartment-interior-door-selection-guide-door-leaf-frame-jamb-hardware-packing.html",
+        1440,
+        1520,
+        1520
+      ],
+      [
+        "blog/apartment-interior-door-selection-guide-door-leaf-frame-jamb-hardware-packing.html",
+        390,
+        1220,
+        1220
+      ],
+      [
+        "blog/apartment-interior-door-selection-guide-door-leaf-frame-jamb-hardware-packing.html",
+        375,
+        1220,
+        1220
+      ]
+    ],
+    "geometryClipping": [],
+    "cssCoverCrops": [],
+    "externalNetworkRequestsSent": 0,
+    "matchedAfterDynamicDomShift": 18,
+    "missingLocalResourceRequests": 0,
+    "spanishInteriorFixed": [
+      [
+        1440,
+        [
+          894.40625,
+          480
+        ],
+        "contain"
+      ],
+      [
+        375,
+        [
+          345,
+          345
+        ],
+        "contain"
+      ],
+      [
+        390,
+        [
+          360,
+          360
+        ],
+        "contain"
+      ]
+    ]
+  },
+  "protectedBannerSlots": 96,
+  "protectedBinariesCompared": 259,
+  "bannerViolations": [],
+  "sourceChecks": {
+    "verifiedNewAssetFiles": 118,
+    "unchangedHTML": 134,
+    "unchanged": [
+      "all CTA hrefs and form actions",
+      "Product schema, canonical, H1, meta robots, social images and preloads",
+      "all original image files and main banners"
+    ],
+    "ArticleImageUpdates": [
+      {
+        "page": "/blog/can-you-paint-or-laminate-wpc-interior-doors",
+        "json_pointer": "/0/@graph/0/image/1",
+        "old": "https://www.visfurn.com/assets/images/blog/wpc-finish-approval/surface-states.webp",
+        "new": "https://www.visfurn.com/assets/content-photos/articles/plain-finish-pair.webp"
+      },
+      {
+        "page": "/blog/hotel-apartment-door-design-room-type-sizes",
+        "json_pointer": "/0/@graph/1/image/1",
+        "old": "https://www.visfurn.com/assets/images/blog/hotel-apartment-door-design-room-types/apartment-room-door-family.webp",
+        "new": "https://www.visfurn.com/assets/content-photos/articles/adjacent-pale-doors.webp"
+      },
+      {
+        "page": "/blog/hotel-apartment-door-design-room-type-sizes",
+        "json_pointer": "/0/@graph/1/image/2",
+        "old": "https://www.visfurn.com/assets/images/blog/hotel-apartment-door-design-room-types/finish-hardware-room-planning.webp",
+        "new": "https://www.visfurn.com/assets/content-photos/articles/room-door-and-hardware-detail.webp"
+      },
+      {
+        "page": "/blog/interior-door-clear-opening-width-accessibility-projects",
+        "json_pointer": "/0/image",
+        "old": "https://www.visfurn.com/assets/images/blog/interior-door-clear-opening-accessibility/interior-door-open-leaf-hero-1600.webp",
+        "new": "https://www.visfurn.com/assets/content-photos/articles/open-panel-door.webp"
+      },
+      {
+        "page": "/blog/interior-doors-sticking-rubbing-project-inspection",
+        "json_pointer": "/0/image/3",
+        "old": "https://www.visfurn.com/assets/images/blog/b15-custom-wooden-door-lead-time-from-china/door-sample-qc-inspection-1200.webp",
+        "new": "https://www.visfurn.com/assets/content-photos/articles/catalogue-leaves-in-preparation.webp"
+      },
+      {
+        "page": "/blog/wood-veneer-door-delamination-project-inspection",
+        "json_pointer": "/0/image/2",
+        "old": "https://www.visfurn.com/assets/images/blog/veneer-inspection/veneer-inspection-3.webp",
+        "new": "https://www.visfurn.com/assets/content-photos/articles/finish-samples-grey.webp"
+      },
+      {
+        "page": "/blog/wpc-door-sample-approval-bulk-orders",
+        "json_pointer": "/0/image",
+        "old": "https://www.visfurn.com/assets/images/blog/wpc-bulk-sample-approval/wpc-sample-comparison-hero-1600.webp",
+        "new": "https://www.visfurn.com/assets/content-photos/articles/wpc-finish-catalogue.webp"
+      },
+      {
+        "page": "/blog/wpc-doors-vs-wooden-doors",
+        "json_pointer": "/0/@graph/1/image/3",
+        "old": "https://www.visfurn.com/assets/images/blog/wpc-wood-composite-room-selection-20261025/finish-hardware-review.webp",
+        "new": "https://www.visfurn.com/assets/content-photos/articles/room-door-and-hardware-detail.webp"
+      },
+      {
+        "page": "/blog/wpc-skin-vs-hollow-door-construction-comparison",
+        "json_pointer": "/0/image",
+        "old": "https://www.visfurn.com/assets/images/blog/wpc-bulk-sample-approval/wpc-sample-comparison-hero-1600.webp",
+        "new": "https://www.visfurn.com/assets/content-photos/articles/wpc-finish-catalogue.webp"
+      }
+    ]
+  },
+  "knownIssue": "One pre-existing wide layout in apartment-interior-door-selection-guide-door-leaf-frame-jamb-hardware-packing. Same scroll widths before and after at 3 viewport widths; outside image-only change.",
+  "hosting": "Current GitHub main status target points to danny-4173s-projects; expected Mike team project by name and ID both returned 404. Confirm identity before publication."
+}

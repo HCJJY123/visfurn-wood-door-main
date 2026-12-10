@@ -216,19 +216,20 @@
     },
     "heroAlt": "Bloque de puerta interior para proyecto residencial",
     "application": {
-      "src": "/assets/images/localized-doors/es/es-interior-door-apartment-corridor-1600-1200.webp",
-      "srcset": "/assets/images/localized-doors/es/es-interior-door-apartment-corridor-1600-480.webp 480w, /assets/images/localized-doors/es/es-interior-door-apartment-corridor-1600-768.webp 768w, /assets/images/localized-doors/es/es-interior-door-apartment-corridor-1600-1200.webp 1200w, /assets/images/localized-doors/es/es-interior-door-apartment-corridor-1600-1600.webp 1600w",
-      "width": 1600,
-      "height": 900
+      "src": "/assets/content-photos/local/door-finish-display-1000.webp",
+      "srcset": "/assets/content-photos/local/door-finish-display-420.webp 420w, /assets/content-photos/local/door-finish-display-730.webp 730w, /assets/content-photos/local/door-finish-display-1000.webp 1000w",
+      "width": 1000,
+      "height": 1000
     },
-    "applicationAlt": "Puertas interiores en pasillo de departamentos",
+    "applicationAlt": "Varios acabados de puertas interiores en un pasillo de exposición",
     "packing": {
       "src": "/assets/images/localized-doors/es/es-interior-door-export-packing-1600-1200.webp",
       "srcset": "/assets/images/localized-doors/es/es-interior-door-export-packing-1600-480.webp 480w, /assets/images/localized-doors/es/es-interior-door-export-packing-1600-768.webp 768w, /assets/images/localized-doors/es/es-interior-door-export-packing-1600-1200.webp 1200w, /assets/images/localized-doors/es/es-interior-door-export-packing-1600-1600.webp 1600w",
       "width": 1600,
       "height": 900
     },
-    "packingAlt": "Puertas preparadas con embalaje de exportación"
+    "packingAlt": "Puertas preparadas con embalaje de exportación",
+    "applicationCaption": "Vista de catálogo: compare colores y marcos antes de definir las puertas del proyecto."
   },
   "statLabel": "Planificación de contenedor",
   "copy": {

@@ -212,16 +212,18 @@
     },
     "heroAlt": "White prehung interior door set in a residential project setting",
     "application": {
-      "src": "/assets/images/products/interior-doors/responsive/white-moulded-door-bedroom-1200.webp",
-      "width": 1200,
-      "height": 1800
+      "src": "/assets/content-photos/local/arched-interior-door-pair-1000.webp",
+      "srcset": "/assets/content-photos/local/arched-interior-door-pair-420.webp 420w, /assets/content-photos/local/arched-interior-door-pair-730.webp 730w, /assets/content-photos/local/arched-interior-door-pair-1000.webp 1000w",
+      "width": 1000,
+      "height": 1000
     },
-    "applicationAlt": "White interior door in an apartment bedroom application",
+    "applicationAlt": "Two light painted interior doors with an arched panel profile, shown open and closed",
     "packing": {
       "src": "/assets/images/products/interior-doors/responsive/white-moulded-door-packaging-960.webp",
       "width": 960,
       "height": 640
     },
-    "packingAlt": "Interior door sets prepared for export packing"
+    "packingAlt": "Interior door sets prepared for export packing",
+    "applicationCaption": "Catalogue view of the panel profile and swing. Confirm the jamb, hinge preparation and hardware in the quotation."
   }
 }
