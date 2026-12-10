@@ -1,0 +1,3 @@
+/* Keep the complete product or detail crop visible. Banners are outside this selector. */
+figure.vf-case-product-photo { width: min(100%, 850px); margin-inline: auto; }
+figure.vf-case-product-photo img { display: block; width: 100%; height: auto; max-height: min(63vh, 520px); aspect-ratio: auto; object-fit: contain; background: #f5f4ef; }
