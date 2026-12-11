@@ -6,8 +6,20 @@
   "homeTopBannerByteIdentical": true,
   "homeTopBannerProtectedSlots": 2,
   "formerlyProtectedNonHomeBannersCleaned": 93,
+  "formerlyProtectedVerifiedRealKept": 1,
   "original87AiProvenanceResiduals": 0,
-  "totalSiteWideAiResiduals": 0,
-  "missingLocalAssetFiles": 63,
+  "formerlyProtected94NonHomeBannerResiduals": 0,
+  "sourceTreeAiResiduals": 0,
+  "distBuildChecked": true,
+  "distBuildAiResiduals": 0,
+  "distMediaVariantsDecoded": 120,
+  "sourceRasterDecodeFailures": 0,
+  "distMediaDecodeFailures": 0,
+  "newlyIntroducedMissingAssets": 0,
+  "preExistingBaselineMissingAssets": 63,
+  "preExistingMissingUniquePaths": [
+    "/assets/brand/visfurn-logo-door-v2-720.webp"
+  ],
+  "distMissingAssetsExclPreExisting": 0,
   "jsonLdParseErrors": 0
 }
