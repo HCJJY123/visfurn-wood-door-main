@@ -60,6 +60,8 @@ const ROUTES = [
   { name: 'home', path: '/' },
   { name: 'contact', path: '/contact' },
   { name: 'wpc-category', path: '/products/wpc-doors' },
+  { name: 'sku-white-moulded', path: '/products/interior-doors/white-moulded-solid-wood', expectSpecPanel: true },
+  { name: 'sku-euro-apt', path: '/products/exterior-doors/modern-european-apartment-door', expectSpecPanel: true },
   { name: 'sku-charcoal', path: '/products/exterior-doors/charcoal-panel-entrance-door', expectSpecPanel: true },
   { name: 'sku-lab', path: '/products/hospital-doors/modern-laboratory-door', expectSpecPanel: true },
   { name: 'sku-steel-real', path: '/products/fire-security-doors/architectural-steel-security-entrance-door' },
@@ -136,14 +138,18 @@ const VIEWPORTS = [
             })
             .map((im) => im.getAttribute('src'));
           const h1 = document.querySelector('h1');
-          const specPanel = document.querySelector('.vf-spec-card-panel');
+          const specPanel = document.querySelector('.vf-spec-card-panel[data-spec-module="true"]');
+          const emptyGalleries = [...document.querySelectorAll('.pdp-gallery-layout, .pdp-main-stage, .pdp-media')]
+            .filter((el) => !el.querySelector('img') && !el.querySelector('.vf-spec-card-panel') && el.textContent.trim().length === 0)
+            .map((el) => el.className);
           return {
             imgTotal: imgs.length,
             brokenImgs: broken,
             clientWidth: document.documentElement.clientWidth,
             scrollWidth: document.documentElement.scrollWidth,
             hasH1: Boolean(h1 && h1.textContent.trim().length > 0),
-            hasSpecPanel: Boolean(specPanel),
+            hasSpecPanel: Boolean(specPanel && specPanel.getBoundingClientRect().height > 80),
+            emptyGalleries,
           };
         });
 
@@ -164,6 +170,7 @@ const VIEWPORTS = [
           overflow,
           hasH1: metrics.hasH1,
           hasSpecPanel: metrics.hasSpecPanel,
+          emptyGalleries: metrics.emptyGalleries,
         };
         results.push(row);
 
@@ -174,6 +181,7 @@ const VIEWPORTS = [
         if (row.overflow > 2) failures.push(`${vp.name} ${item.path}: overflow=${row.overflow}px`);
         if (!row.hasH1) failures.push(`${vp.name} ${item.path}: missing H1`);
         if (item.expectSpecPanel && !row.hasSpecPanel) failures.push(`${vp.name} ${item.path}: missing spec panel`);
+        if (row.emptyGalleries.length) failures.push(`${vp.name} ${item.path}: emptyGalleries=${row.emptyGalleries.join(',')}`);
       }
       await context.close();
     }
@@ -188,5 +196,5 @@ const VIEWPORTS = [
     console.error(failures.join('\n'));
     process.exit(1);
   }
-  console.log('PASS: All 22 desktop (1440x900) and mobile (390x844) dist/ runtime checks passed with 0 broken images, 0 404s, 0 JS errors, and 0 overflow.');
+  console.log(`PASS: All ${results.length} desktop (1440x900) and mobile (390x844) dist/ runtime checks passed with 0 broken images, 0 404s, 0 JS errors, 0 empty galleries, and 0 overflow.`);
 })();

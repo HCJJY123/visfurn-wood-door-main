@@ -258,6 +258,23 @@ def main():
             if c.exists() and first_img in c.read_text(encoding="utf-8", errors="ignore"):
                 prot_94_hits.append((pg, first_img))
 
+    # 6. Verify all 24 unmatched SKU pages render a real body .vf-spec-card-panel and ZERO empty gallery stages
+    sku_pages = sorted(
+        p for p in (REPO / "products").rglob("*.html")
+        if str(p.relative_to(REPO)).count("/") >= 2
+        and "architectural-steel-security-entrance-door" not in str(p.relative_to(REPO))
+    )
+    unmatched_sku_failures = []
+    empty_gallery_re = re.compile(r'<div[^>]+class="[^"]*(?:pdp-gallery-layout|pdp-main-stage|pdp-media)[^"]*"[^>]*>\s*(?:<div[^>]*>\s*</div>\s*)?</div>', re.I)
+    for sp in sku_pages:
+        rel_sp = str(sp.relative_to(REPO))
+        raw_sp = sp.read_text(encoding="utf-8", errors="ignore")
+        body_sp = raw_sp.split("<body", 1)[1] if "<body" in raw_sp else raw_sp
+        if 'data-spec-module="true"' not in body_sp or 'class="vf-spec-card-panel"' not in body_sp:
+            unmatched_sku_failures.append((rel_sp, "MISSING_BODY_SPEC_CARD_PANEL"))
+        if empty_gallery_re.search(body_sp):
+            unmatched_sku_failures.append((rel_sp, "EMPTY_GALLERY_CONTAINER"))
+
     new_missing = [r for r in missing_rows if r["classification"] != "PRE_EXISTING_IN_BASELINE"]
     preexisting_missing = [r for r in missing_rows if r["classification"] == "PRE_EXISTING_IN_BASELINE"]
 
@@ -283,6 +300,8 @@ def main():
         "preExistingMissingUniquePaths": sorted(set(r["asset_url"] for r in preexisting_missing)),
         "distMissingAssetsExclPreExisting": len(dist_missing_new),
         "jsonLdParseErrors": len(jsonld_errors),
+        "unmatchedSkuPagesChecked": len(sku_pages),
+        "unmatchedSkuSpecModuleFailures": len(unmatched_sku_failures),
     }
 
     if args.write_reports:
@@ -303,11 +322,13 @@ def main():
         and len(src_decode_failures) == 0
         and len(new_missing) == 0
         and len(jsonld_errors) == 0
+        and len(sku_pages) == 24
+        and len(unmatched_sku_failures) == 0
     )
     if not ok:
-        print("FAIL DETAILS:", {"src_residuals": src_residuals[:10], "dist_residuals": dist_residuals[:10], "new_missing": new_missing[:10], "decode_fail": src_decode_failures[:10] + dist_media_decode_failures[:10]}, file=sys.stderr)
+        print("FAIL DETAILS:", {"src_residuals": src_residuals[:10], "dist_residuals": dist_residuals[:10], "new_missing": new_missing[:10], "decode_fail": src_decode_failures[:10] + dist_media_decode_failures[:10], "unmatched_sku_failures": unmatched_sku_failures}, file=sys.stderr)
         sys.exit(1)
-    print("PASS: Full-site source + dist verification succeeded with ZERO non-home-banner AI residuals and ZERO newly introduced missing/corrupt assets.")
+    print("PASS: Full-site source + dist verification succeeded with ZERO non-home-banner AI residuals, ZERO newly introduced missing/corrupt assets, and 24/24 unmatched SKU spec modules verified.")
 
 if __name__ == "__main__":
     main()
