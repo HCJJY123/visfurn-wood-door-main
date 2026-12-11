@@ -106,15 +106,25 @@ const VIEWPORTS = [
         page.on('response', onResp);
 
         const resp = await page.goto(base + item.path, { waitUntil: 'networkidle' });
-        // Trigger lazy images to load by scrolling through page
+        // Force all lazy images to eagerly load and decode against local dist/ server
         await page.evaluate(async () => {
-          for (let y = 0; y < document.body.scrollHeight; y += 600) {
-            window.scrollTo(0, y);
-            await new Promise((r) => setTimeout(r, 40));
+          const imgs = [...document.querySelectorAll('img')];
+          for (const im of imgs) {
+            if (im.loading === 'lazy') im.loading = 'eager';
           }
-          window.scrollTo(0, 0);
+          await Promise.all(imgs.map((im) => {
+            const style = window.getComputedStyle(im);
+            if (style.display === 'none' || style.visibility === 'hidden') return null;
+            if (im.complete && im.naturalWidth > 0) return null;
+            return new Promise((resolve) => {
+              const timer = setTimeout(resolve, 4000);
+              const done = () => { clearTimeout(timer); resolve(); };
+              im.addEventListener('load', done, { once: true });
+              im.addEventListener('error', done, { once: true });
+            });
+          }));
         });
-        await page.waitForTimeout(250);
+        await page.waitForTimeout(150);
 
         const metrics = await page.evaluate(() => {
           const imgs = [...document.querySelectorAll('img')];
