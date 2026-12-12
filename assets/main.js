@@ -1,3 +1,16 @@
+// Production receives the config before this script. Direct source previews load the same file.
+if (window.SITE_CONFIG) initVisfurn(window.SITE_CONFIG);
+else {
+  // A classic script keeps the raw preview's load event pending until UI setup.
+  const configScript = document.createElement('script');
+  configScript.src = '/assets/site-config.js';
+  configScript.async = false;
+  configScript.onload = () => initVisfurn(window.SITE_CONFIG);
+  document.head.appendChild(configScript);
+}
+
+function initVisfurn(SITE_CONFIG) {
+const whatsappHref = 'https://wa.me/' + SITE_CONFIG.whatsapp;
 document.documentElement.classList.add('js-enabled');
 
 const header = document.querySelector('[data-header]');
@@ -241,7 +254,7 @@ if (quoteForm) {
 
   const startNewInquiry = () => {
     if (attemptField) attemptField.value = createSubmissionAttemptId();
-    setFormStatus('Ready for a new inquiry. Your next request will be submitted for delivery to rose@visfurn.com.', '');
+    setFormStatus(`Ready for a new inquiry. Your next request will be submitted for delivery to ${SITE_CONFIG.email}.`, '');
   };
 
   const bindNewInquiryTriggers = () => {
@@ -357,7 +370,7 @@ if (quoteForm) {
         if (!response.ok && [400, 402, 403, 413, 415].includes(response.status)) {
           const fallbackPayload = buildJsonPayload(
             rawFormData,
-            `[Attachment not uploaded via web form: ${attachedFile.name} — buyer advised to email drawing directly to rose@visfurn.com]`
+            `[Attachment not uploaded via web form: ${attachedFile.name} — buyer advised to email drawing directly to ${SITE_CONFIG.email}]`
           );
           const fallbackResp = await fetch(quoteForm.action, {
             method: 'POST',
@@ -410,15 +423,15 @@ if (quoteForm) {
         const safeFileName = escapeStatusHtml(attachedFile.name);
         const mailtoSubject = encodeURIComponent(`VISFURN Drawing / Schedule Attachment: ${attachedFile.name}`);
         const mailtoBody = encodeURIComponent(`Hello VISFURN team,\n\nI just submitted an inquiry on visfurn.com (Ref: ${attemptId || 'web-rfq'}). Please find my attached file (${attachedFile.name}) here.\n`);
-        const mailtoHref = `mailto:rose@visfurn.com?subject=${mailtoSubject}&body=${mailtoBody}`;
+        const mailtoHref = `mailto:${SITE_CONFIG.email}?subject=${mailtoSubject}&body=${mailtoBody}`;
         if (status) {
           status.dataset.state = 'partial-success';
-          status.textContent = `Your text inquiry was submitted for delivery to rose@visfurn.com. However, your file "${attachedFile.name}" could not be uploaded automatically. Please email it directly to rose@visfurn.com.`;
-          status.innerHTML = `<div class="vf-attachment-notice" data-attachment-fallback-notice="true"><strong>✓ Text inquiry submitted for delivery to rose@visfurn.com</strong><p>⚠ Your file <code>${safeFileName}</code> was <strong>not</strong> attached automatically. Please email this file directly to <a href="${mailtoHref}" data-track="email_click">rose@visfurn.com</a> so our team receives your drawing or door schedule.</p><div class="vf-attachment-notice__actions"><a class="vf-attachment-notice__btn" href="${mailtoHref}" data-track="email_click">Email ${safeFileName} to rose@visfurn.com</a><button type="button" class="vf-attachment-notice__reset" data-vf-quote-new-inquiry="true">Start a new inquiry</button><a class="vf-attachment-notice__link" href="${thankYouUrl}">Continue to confirmation page →</a></div></div>`;
+          status.textContent = `Your text inquiry was submitted for delivery to ${SITE_CONFIG.email}. However, your file "${attachedFile.name}" could not be uploaded automatically. Please email it directly to ${SITE_CONFIG.email}.`;
+          status.innerHTML = `<div class="vf-attachment-notice" data-attachment-fallback-notice="true"><strong>✓ Text inquiry submitted for delivery to ${SITE_CONFIG.email}</strong><p>⚠ Your file <code>${safeFileName}</code> was <strong>not</strong> attached automatically. Please email this file directly to <a href="${mailtoHref}" data-track="email_click">${SITE_CONFIG.email}</a> so our team receives your drawing or door schedule.</p><div class="vf-attachment-notice__actions"><a class="vf-attachment-notice__btn" href="${mailtoHref}" data-track="email_click">Email ${safeFileName} to ${SITE_CONFIG.email}</a><button type="button" class="vf-attachment-notice__reset" data-vf-quote-new-inquiry="true">Start a new inquiry</button><a class="vf-attachment-notice__link" href="${thankYouUrl}">Continue to confirmation page →</a></div></div>`;
           bindNewInquiryTriggers();
         }
       } else {
-        setFormStatus('Thank you. Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting you now…', 'success');
+        setFormStatus(`Thank you. Your inquiry was submitted for delivery to ${SITE_CONFIG.email}. Redirecting you now…`, 'success');
         window.setTimeout(() => {
           try {
             window.location.replace(thankYouUrl);
@@ -436,7 +449,7 @@ if (quoteForm) {
         }, 1200);
       }
     } catch (error) {
-      setFormStatus(`We could not submit the inquiry (${error.message}). Your entered details remain in the form — please retry or email rose@visfurn.com directly.`, 'error');
+      setFormStatus(`We could not submit the inquiry (${error.message}). Your entered details remain in the form — please retry or email ${SITE_CONFIG.email} directly.`, 'error');
       track('form_submit_error', submissionContext);
     } finally {
       isSubmitting = false;
@@ -581,7 +594,7 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     actions.className = 'vf-header-actions';
     const whatsapp = document.createElement('a');
     whatsapp.className = 'vf-header-whatsapp';
-    whatsapp.href = 'https://wa.me/8618830278977?text=Hello%20VISFURN%2C%20I%20would%20like%20a%20quote%20for%20a%20door%20project.%0A%0ADoor%20type%20%2F%20application%3A%20%0AQuantity%20(sets)%3A%20%0ADoor%20leaf%20%2F%20opening%20size%3A%20%0AFinished%20wall%20thickness%3A%20%0ALeaf%20only%20%2F%20complete%20door%20set%3A%20%0AFrame%20%2F%20hardware%20requirements%3A%20%0AFinish%20%2F%20color%3A%20%0ADestination%20country%20%2F%20port%3A%20%0ARequired%20delivery%20date%3A%20%0ADrawings%20%2F%20door%20schedule%20available%3A%20%0A%0APlease%20share%20a%20quotation%20with%20the%20supply%20scope%2C%20sample%20options%20and%20production%20lead%20time.%20Thank%20you.%0A%0A---%20Attribution%20---%0ASource%3A%20website_whatsapp%0APage%3A%20VISFURN%20website%0AIntent%3A%20request_door_quote%0AURL%3A%20https%3A%2F%2Fwww.visfurn.com%2F';
+    whatsapp.href = whatsappHref;
     whatsapp.target = '_blank';
     whatsapp.rel = 'nofollow noopener';
     whatsapp.setAttribute('aria-label', 'WhatsApp');
@@ -589,7 +602,7 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     const email = document.createElement('a');
     email.className = 'vf-header-email';
     email.setAttribute('aria-label', 'Email');
-    email.href = 'mailto:rose@visfurn.com?subject=VISFURN%20Door%20Project%20Inquiry';
+    email.href = `mailto:${SITE_CONFIG.email}?subject=VISFURN%20Door%20Project%20Inquiry`;
     email.dataset.vfSourceText = 'Email';
     email.dataset.vfI18n = 'Email';
     email.innerHTML = `<span class="vf-header-icon" aria-hidden="true">${emailSvg}</span><span data-vf-i18n-label data-vf-source-text="Email">${getTranslation('Email')}</span>`;
@@ -627,7 +640,7 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     const whatsapp = document.createElement('a');
     whatsapp.dataset.vfFloatingWhatsapp = 'true';
     whatsapp.className = 'vf-whatsapp-float';
-    whatsapp.href = 'https://wa.me/8618830278977?text=Hello%20VISFURN%2C%20I%20would%20like%20a%20quote%20for%20a%20door%20project.%0A%0ADoor%20type%20%2F%20application%3A%20%0AQuantity%20(sets)%3A%20%0ADoor%20leaf%20%2F%20opening%20size%3A%20%0AFinished%20wall%20thickness%3A%20%0ALeaf%20only%20%2F%20complete%20door%20set%3A%20%0AFrame%20%2F%20hardware%20requirements%3A%20%0AFinish%20%2F%20color%3A%20%0ADestination%20country%20%2F%20port%3A%20%0ARequired%20delivery%20date%3A%20%0ADrawings%20%2F%20door%20schedule%20available%3A%20%0A%0APlease%20share%20a%20quotation%20with%20the%20supply%20scope%2C%20sample%20options%20and%20production%20lead%20time.%20Thank%20you.%0A%0A---%20Attribution%20---%0ASource%3A%20website_whatsapp%0APage%3A%20VISFURN%20website%0AIntent%3A%20request_door_quote%0AURL%3A%20https%3A%2F%2Fwww.visfurn.com%2F';
+    whatsapp.href = whatsappHref;
     whatsapp.target = '_blank';
     whatsapp.rel = 'nofollow noopener';
     whatsapp.setAttribute('aria-label', 'WhatsApp');
@@ -855,8 +868,8 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     const siteNav = siteHeader?.querySelector('.nav');
     if (!siteNav || !document.documentElement.lang.toLowerCase().startsWith('en')) return;
 
-    const whatsapp = 'https://wa.me/8618830278977?text=Hello%20VISFURN%2C%20I%20would%20like%20a%20quote%20for%20a%20door%20project.%0A%0ADoor%20type%20%2F%20application%3A%20%0AQuantity%20(sets)%3A%20%0ADoor%20leaf%20%2F%20opening%20size%3A%20%0AFinished%20wall%20thickness%3A%20%0ALeaf%20only%20%2F%20complete%20door%20set%3A%20%0AFrame%20%2F%20hardware%20requirements%3A%20%0AFinish%20%2F%20color%3A%20%0ADestination%20country%20%2F%20port%3A%20%0ARequired%20delivery%20date%3A%20%0ADrawings%20%2F%20door%20schedule%20available%3A%20%0A%0APlease%20share%20a%20quotation%20with%20the%20supply%20scope%2C%20sample%20options%20and%20production%20lead%20time.%20Thank%20you.%0A%0A---%20Attribution%20---%0ASource%3A%20website_whatsapp%0APage%3A%20VISFURN%20website%0AIntent%3A%20request_door_quote%0AURL%3A%20https%3A%2F%2Fwww.visfurn.com%2F';
-    const email = 'mailto:rose@visfurn.com?subject=VISFURN%20Door%20Project%20Inquiry';
+    const whatsapp = whatsappHref;
+    const email = `mailto:${SITE_CONFIG.email}?subject=VISFURN%20Door%20Project%20Inquiry`;
     const menuData = [
       { label: 'Home', href: '/' },
       { label: 'Products', href: '/products', items: [
@@ -1156,18 +1169,18 @@ setupFloatingActions();
   const contact = grid ? [...grid.children].filter((child) => child.tagName === 'DIV').at(-1) : footer;
   if (!contact) return;
   contact.insertAdjacentHTML('beforeend', `<div class="vf-footer-whatsapp" data-whatsapp-contact="rose" style="margin-top:20px;max-width:230px">
-<a href="https://wa.me/8618830278977?text=Hello%20VISFURN%2C%20I%20would%20like%20a%20quote%20for%20a%20door%20project.%0A%0ADoor%20type%20%2F%20application%3A%20%0AQuantity%20(sets)%3A%20%0ADoor%20leaf%20%2F%20opening%20size%3A%20%0AFinished%20wall%20thickness%3A%20%0ALeaf%20only%20%2F%20complete%20door%20set%3A%20%0AFrame%20%2F%20hardware%20requirements%3A%20%0AFinish%20%2F%20color%3A%20%0ADestination%20country%20%2F%20port%3A%20%0ARequired%20delivery%20date%3A%20%0ADrawings%20%2F%20door%20schedule%20available%3A%20%0A%0APlease%20share%20a%20quotation%20with%20the%20supply%20scope%2C%20sample%20options%20and%20production%20lead%20time.%20Thank%20you.%0A%0A---%20Attribution%20---%0ASource%3A%20website_whatsapp%0APage%3A%20VISFURN%20website%0AIntent%3A%20request_door_quote%0AURL%3A%20https%3A%2F%2Fwww.visfurn.com%2F" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="footer_number" aria-label="Chat with Rose on WhatsApp" style="display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:700;color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#168A42" stroke-width="1.8" aria-hidden="true" style="flex-shrink:0"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9.4 9.4 0 0 1-4-.9L3 21l1.9-5.5A9.4 9.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5Z"/></svg><span>WhatsApp<br/><span dir="ltr" style="white-space:nowrap">+86 188 3027 8977</span></span></a>
-<a href="https://wa.me/8618830278977?text=Hello%20VISFURN%2C%20I%20would%20like%20a%20quote%20for%20a%20door%20project.%0A%0ADoor%20type%20%2F%20application%3A%20%0AQuantity%20(sets)%3A%20%0ADoor%20leaf%20%2F%20opening%20size%3A%20%0AFinished%20wall%20thickness%3A%20%0ALeaf%20only%20%2F%20complete%20door%20set%3A%20%0AFrame%20%2F%20hardware%20requirements%3A%20%0AFinish%20%2F%20color%3A%20%0ADestination%20country%20%2F%20port%3A%20%0ARequired%20delivery%20date%3A%20%0ADrawings%20%2F%20door%20schedule%20available%3A%20%0A%0APlease%20share%20a%20quotation%20with%20the%20supply%20scope%2C%20sample%20options%20and%20production%20lead%20time.%20Thank%20you.%0A%0A---%20Attribution%20---%0ASource%3A%20website_whatsapp%0APage%3A%20VISFURN%20website%0AIntent%3A%20request_door_quote%0AURL%3A%20https%3A%2F%2Fwww.visfurn.com%2F" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="footer_whatsapp_qr" aria-label="Scan or click to chat with Rose on WhatsApp" style="display:block;box-sizing:border-box;width:144px;height:144px;margin:12px 0 0;border:1px solid #dce5df;border-radius:12px;background:#fff;padding:4px;overflow:hidden"><img src="/assets/images/whatsapp-quote-qr-20261112.svg" alt="WhatsApp contact QR code for Rose" width="296" height="296" loading="lazy" decoding="async" style="display:block;width:100%;height:100%;object-fit:contain"/></a>
+<a href="${whatsappHref}" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="footer_number" aria-label="Chat with Rose on WhatsApp" style="display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:700;color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#168A42" stroke-width="1.8" aria-hidden="true" style="flex-shrink:0"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9.4 9.4 0 0 1-4-.9L3 21l1.9-5.5A9.4 9.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5Z"/></svg><span>WhatsApp<br/><span dir="ltr" style="white-space:nowrap">${SITE_CONFIG.whatsapp_display}</span></span></a>
+<a href="${whatsappHref}" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="footer_whatsapp_qr" aria-label="Scan or click to chat with Rose on WhatsApp" style="display:block;box-sizing:border-box;width:144px;height:144px;margin:12px 0 0;border:1px solid #dce5df;border-radius:12px;background:#fff;padding:4px;overflow:hidden"><img src="/assets/images/whatsapp-quote-qr-20261112.svg" alt="WhatsApp contact QR code for Rose" width="296" height="296" loading="lazy" decoding="async" style="display:block;width:100%;height:100%;object-fit:contain"/></a>
 <p style="margin:12px 0 0;max-width:180px;font-size:10px;font-weight:700;line-height:1.6;letter-spacing:.06em;text-transform:uppercase;color:inherit;opacity:.85">Scan or click to chat with Rose</p>
 </div>`);
 })();
 
 
-// Prepare full RFQ drafts and current-page attribution for every WhatsApp entry.
+// Static builds include the prefill script. Load it on unbuilt source pages too.
 (() => {
   if (document.querySelector('script[data-vf-whatsapp-prefill]')) return;
   const script = document.createElement('script');
-  script.src = '/assets/whatsapp-inquiry-20261112.js?v=20261212-rfq-v2';
+  script.src = '/assets/whatsapp-inquiry-20261112.js';
   script.dataset.vfWhatsappPrefill = 'true';
   script.async = false;
   document.head.appendChild(script);
@@ -1199,19 +1212,6 @@ setupFloatingActions();
   section.className = 'vf-inline-rfq';
   section.dataset.vfInlineRfq = 'true';
   section.setAttribute('aria-labelledby', 'vf-inline-rfq-title');
-  const buildInlineWaHref = (country = '', quantity = '', notes = '') => {
-    const lines = [
-      'Hello VISFURN, I would like a quote for a door project.',
-      '',
-      `Door type / application: ${pageTitle}`,
-      `Quantity (sets): ${String(quantity || '').trim()}`,
-      `Destination country / port: ${String(country || '').trim()}`,
-    ];
-    if (String(notes || '').trim()) lines.push('', `Additional request: ${String(notes).trim()}`);
-    lines.push('', 'Please share a quotation with the supply scope, sample options and production lead time. Thank you.');
-    lines.push('', '--- Attribution ---', 'Source: inline_rfq_whatsapp', `Page: ${pageTitle}`, 'Intent: request_door_quote', `URL: ${window.location.origin}${pathname}`);
-    return `https://wa.me/8618830278977?text=${encodeURIComponent(lines.join('\n'))}`;
-  };
   section.innerHTML = `
     <div class="vf-inline-rfq__head">
       <div>
@@ -1232,9 +1232,9 @@ setupFloatingActions();
       <div class="vf-inline-rfq__hp" aria-hidden="true"><input name="_gotcha" tabindex="-1" autocomplete="off"></div>
       <div class="vf-inline-rfq__actions">
         <button class="vf-inline-rfq__submit" type="submit">Request Factory Quote</button>
-        <a class="vf-inline-rfq__wa" href="${buildInlineWaHref()}" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="inline_rfq_whatsapp" data-product-name="${escapeHtml(pageTitle)}">Chat on WhatsApp (+86 188 3027 8977)</a>
+        <a class="vf-inline-rfq__wa" href="${whatsappHref}" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="inline_rfq_whatsapp" data-product-name="${escapeHtml(pageTitle)}">Chat on WhatsApp (${SITE_CONFIG.whatsapp_display})</a>
       </div>
-      <p class="vf-inline-rfq__status" role="status" aria-live="polite">Submitted for delivery to rose@visfurn.com · No obligation.</p>
+      <p class="vf-inline-rfq__status" role="status" aria-live="polite">Submitted for delivery to ${SITE_CONFIG.email} · No obligation.</p>
     </form>
   `;
 
@@ -1255,13 +1255,7 @@ setupFloatingActions();
   let started = false;
   let busy = false;
 
-  const syncInlineWaHref = () => {
-    if (!inlineWaLink) return;
-    const country = inlineForm.querySelector('[name="country"]')?.value || '';
-    const quantity = inlineForm.querySelector('[name="quantity"]')?.value || '';
-    const notes = inlineForm.querySelector('[name="requirements"]')?.value || '';
-    inlineWaLink.href = buildInlineWaHref(country, quantity, notes);
-  };
+  const syncInlineWaHref = () => window.visfurnWhatsAppPrefill?.prepare(inlineWaLink);
   inlineForm.addEventListener('input', syncInlineWaHref);
   inlineForm.addEventListener('change', syncInlineWaHref);
 
@@ -1331,7 +1325,7 @@ setupFloatingActions();
       inlineStatus.querySelector('[data-vf-new-inquiry]')?.addEventListener('click', () => {
         if (inlineAttemptField) inlineAttemptField.value = createAttemptId();
         inlineStatus.dataset.state = '';
-        inlineStatus.textContent = 'Ready for a new inquiry · Submitted for delivery to rose@visfurn.com.';
+        inlineStatus.textContent = `Ready for a new inquiry · Submitted for delivery to ${SITE_CONFIG.email}.`;
       });
       return;
     }
@@ -1411,7 +1405,7 @@ setupFloatingActions();
       if (inlineAttemptField) inlineAttemptField.value = attemptId;
       syncInlineWaHref();
       inlineStatus.dataset.state = 'success';
-      inlineStatus.textContent = 'Thank you! Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting…';
+      inlineStatus.textContent = `Thank you! Your inquiry was submitted for delivery to ${SITE_CONFIG.email}. Redirecting…`;
       track('form_submit_success', submissionContext);
       if (marketParameters) track('market_quote_submit_success', marketParameters);
       const thankYou = new URL('/quote-request-success', window.location.origin).href;
@@ -1423,13 +1417,13 @@ setupFloatingActions();
           inlineStatus.querySelector('[data-vf-new-inquiry]')?.addEventListener('click', () => {
             if (inlineAttemptField) inlineAttemptField.value = createAttemptId();
             inlineStatus.dataset.state = '';
-            inlineStatus.textContent = 'Ready for a new inquiry · Submitted for delivery to rose@visfurn.com.';
+            inlineStatus.textContent = `Ready for a new inquiry · Submitted for delivery to ${SITE_CONFIG.email}.`;
           });
         }
       }, 120);
     } catch (err) {
       inlineStatus.dataset.state = 'error';
-      inlineStatus.textContent = `Could not submit automatically (${err.message}). Your details remain in the form — please retry, email rose@visfurn.com, or chat on WhatsApp.`;
+      inlineStatus.textContent = `Could not submit automatically (${err.message}). Your details remain in the form — please retry, email ${SITE_CONFIG.email}, or chat on WhatsApp.`;
       track('form_submit_error', submissionContext);
     } finally {
       busy = false;
@@ -1438,3 +1432,4 @@ setupFloatingActions();
     }
   });
 })();
+}

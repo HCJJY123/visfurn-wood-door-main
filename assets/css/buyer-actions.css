@@ -1,0 +1,12 @@
+/* Leave the reader's column clear, including where the first two links align
+   with the fixed contact actions. Preserve the phone and tablet action bar. */
+@media (min-width:621px) and (pointer:fine) {
+  .contact-workspace { padding-inline:max(var(--gutter),72px); }
+  .vf-floating-actions:not(.vf-tablet-actions) a {
+    width:48px; min-width:48px; height:48px; padding:0; bottom:22px; gap:0;
+  }
+  .vf-floating-actions:not(.vf-tablet-actions) .vf-whatsapp-float { left:8px !important; padding:0 !important; }
+  .vf-floating-actions:not(.vf-tablet-actions) .vf-inquiry-float { right:8px; text-align:center; white-space:normal; font-size:10px; letter-spacing:.025em; line-height:1.3; }
+  .vf-floating-actions:not(.vf-tablet-actions) .vf-whatsapp-float > span:last-child,
+  .vf-floating-actions:not(.vf-tablet-actions) .vf-inquiry-float > span:first-child { display:none; }
+}
