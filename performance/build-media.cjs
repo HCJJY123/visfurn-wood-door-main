@@ -5,6 +5,7 @@ const sharp = require('sharp');
 const Beasties = require('beasties');
 const { WIDTHS, mediaKey } = require('./media-policy.cjs');
 const { optimizeHtml } = require('./static-html.cjs');
+const { createContactRenderer } = require('./contact-html.cjs');
 const RASTER = /\.(?:avif|webp|png|jpe?g)$/i;
 const SKIP = new Set(['node_modules', '.git', '.next', '.cache', 'dist', '_media', 'screenshots', 'deliveries']);
 async function walk(root, predicate, output = []) {
@@ -27,6 +28,7 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
   sharp.concurrency(1);
   const sourceRoot = mode === 'static' ? root : path.join(root, 'public');
   const outputRoot = mode === 'static' ? path.join(root, 'dist') : sourceRoot;
+  const renderContacts = mode === 'static' ? createContactRenderer(root) : null;
   const sourceFiles = mode === 'static'
     ? await walk(root, (file) => /\.(?:html|css|js|json)$/i.test(file) && !file.includes(`${path.sep}docs${path.sep}`) && !file.includes(`${path.sep}src${path.sep}`))
     : (await Promise.all(['app', 'src', 'content'].map((folder) => walk(path.join(root, folder), (file) => /\.(?:js|jsx|mjs|json|css|md)$/i.test(file))))).flat();
@@ -104,7 +106,7 @@ ${firstSource}`);
             html = html.replaceAll(`href="${file}"`, `href="${versioned}"`);
           }
         }
-        await fs.writeFile(target, html);
+        await fs.writeFile(target, renderContacts(html, path.relative(root, file)));
         htmlPages++;
       }
       else await fs.copyFile(file, target);

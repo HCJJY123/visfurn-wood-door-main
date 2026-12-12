@@ -413,6 +413,41 @@ function startDistServer() {
         await ctx.close();
       }
     }
+    // Homepage paths must survive the actual form serializer. An unanswered
+    // optional buyer-type field must not silently classify visitors as builders.
+    for (const [i, routeName] of ['catalog', 'home', 'wholesale', 'project'].entries()) {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const payloads = [];
+      await ctx.route('**/*', (route) => {
+        const req = route.request();
+        if (req.url().startsWith(base + '/') && req.method() === 'GET') return route.continue();
+        if (req.url().startsWith('https://formspree.io/f/') && req.method() === 'POST') {
+          payloads.push(req.postDataJSON());
+          return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+        }
+        return route.abort();
+      });
+      const page = await ctx.newPage();
+      await page.goto(base + '/');
+      const link = i === 0 ? page.locator('.hero-actions a').first() : page.locator('.vf-tracks a').nth(i - 1);
+      await link.click();
+      await page.waitForURL('**/contact?**');
+      const form = page.locator('#quote-form');
+      assert.equal(await form.locator('[name=buyer_route]').inputValue(), routeName);
+      assert.equal(await form.locator('details.rfq-more-details').evaluate(el => el.open), routeName === 'project');
+      await form.locator('[name=name]').fill('Preview');
+      await form.locator('[name=_replyto]').fill('preview@example.test');
+      await Promise.all([
+        page.waitForResponse(res => res.url().startsWith('https://formspree.io/f/') && res.request().method() === 'POST'),
+        form.locator('button[type=submit]').click(),
+      ]);
+      assert.equal(payloads.length, 1);
+      assert.equal(payloads[0].buyer_route, routeName);
+      assert.equal(payloads[0].source_page, '/');
+      assert.equal(payloads[0].buyer_type, undefined);
+      report.checks.push({ test: 'home_route_' + routeName, status: 'PASS' });
+      await ctx.close();
+    }
   } finally {
     await browser.close();
     server.close();

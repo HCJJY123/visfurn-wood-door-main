@@ -2,7 +2,7 @@
 """Independent, re-runnable full-site verification for VISFURN AI image cleanup (OPS-20261212-001).
 
 Checks BOTH source tree (182 HTML + CSS + JS) AND built dist/ output (182 HTML + CSS + JS + /_media/v1/):
-  1. Homepage Section 1 top carousel banner is byte-for-byte identical to base commit (10543d9bd1c81347084e2fa891944998d8af074e).
+  1. Both homepage carousel image slots match the protected baseline byte for byte.
   2. Strict allowlist verification across src, srcset, <source>, <link rel="preload">, inline styles,
      CSS url(), JS strings, og:image, twitter:image, and JSON-LD image/primaryImageOfPage -> ZERO non-home-banner AI residuals.
   3. Original 87 ai-provenance.csv remaining rows and 94 non-home protected-scan.csv banner rows -> ZERO residuals.
@@ -223,13 +223,17 @@ def main():
                 if err:
                     dist_media_decode_failures.append((u, err))
 
-    # 4. Homepage Section 1 byte-for-byte check against base SHA
+    # 4. Protect the two original banner slots, independent of the surrounding buyer copy.
     orig_idx = git_show_safe(args.base_sha, "index.html")
     curr_idx = (REPO / "index.html").read_text(encoding="utf-8")
     sec_re = re.compile(r'(<section\b[^>]*class="[^"]*hero[^"]*"[^>]*>.*?</section>)', re.S | re.I)
     m1 = sec_re.search(orig_idx or "")
     m2 = sec_re.search(curr_idx)
     sec1_identical = bool(m1 and m2 and m1.group(1) == m2.group(1))
+    slides = re.compile(r'<a\b[^>]*\bdata-home-hero-slide=[^>]*>.*?</a>', re.S)
+    original_slots = slides.findall(m1[1]) if m1 else []
+    current_slots = slides.findall(m2[1]) if m2 else []
+    artwork_identical = len(original_slots) == 2 and current_slots == original_slots
 
     # 5. Original 87 ai-provenance.csv remaining rows & 94 non-home protected-scan.csv banner rows
     with open(AUDIT_OLD / "ai-provenance.csv", newline="", encoding="utf-8-sig") as f:
@@ -284,6 +288,7 @@ def main():
         "baseSha": args.base_sha,
         "pagesScanned": len(scope_htmls),
         "homeTopBannerByteIdentical": sec1_identical,
+        "homeTopBannerImageSlotsByteIdentical": artwork_identical,
         "homeTopBannerProtectedSlots": 2,
         "formerlyProtectedNonHomeBannersCleaned": 93,
         "formerlyProtectedVerifiedRealKept": 1,
@@ -314,7 +319,7 @@ def main():
 
     print(json.dumps(summary, indent=2))
     ok = (
-        sec1_identical
+        artwork_identical
         and len(ai_87_hits) == 0
         and len(prot_94_hits) == 0
         and len(src_residuals) == 0
