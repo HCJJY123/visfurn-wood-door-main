@@ -1,0 +1,63 @@
+name: RFQ & Zero-AI Joint Acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'assets/main.js'
+      - 'assets/whatsapp-inquiry-20261112.js'
+      - 'assets/css/conversion-funnel.css'
+      - 'contact.html'
+      - 'scripts/check-inquiry-submit-mock.cjs'
+      - 'scripts/check-door-supply-context.cjs'
+      - 'scripts/check-rfq-browser.cjs'
+      - '.github/workflows/rfq-conversion-acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  joint-rfq-and-zero-ai-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies, run RFQ static/mock checks, build dist, and run zero-AI + 24-SKU assertions
+        run: |
+          npm install --no-audit --no-fund
+          node --check assets/main.js
+          node --check assets/whatsapp-inquiry-20261112.js
+          node scripts/check-inquiry-submit-mock.cjs
+          node scripts/check-door-supply-context.cjs
+          python3 scripts/check-steel-entry.py
+          npm run build
+          python3 scripts/verify-zero-ai-site.py
+      - name: Install Playwright Chromium for joint real-browser acceptance
+        run: |
+          npm install --no-save --package-lock=false playwright@1.47.2
+          npx playwright install chromium
+      - name: Run joint headless Chromium acceptance (Steel Entry + 26 Cleanup + 10 RFQ PC/Mobile checks)
+        run: |
+          mkdir -p out
+          python3 scripts/serve-steel-entry-test.py > out/server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8766/ > /dev/null && break; sleep 1; done
+          node scripts/check-steel-entry-browser.cjs
+          node scripts/check-cleanup-browser.cjs
+          node scripts/check-rfq-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: joint-rfq-and-zero-ai-acceptance-evidence
+          path: |
+            out/cleanup-browser-report.json
+            out/rfq-browser-report.json
+            out/cleanup-*.png
+            out/rfq-*.png
+          if-no-files-found: ignore

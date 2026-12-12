@@ -52,7 +52,14 @@
   if (typeof document === 'undefined' || window.visfurnWhatsAppPrefill) return;
   window.visfurnWhatsAppPrefill = { buildMessage, getUrl };
   const originals = new WeakMap();
-  const readField = name => document.querySelector('#quote-form [name="' + name + '"]')?.value || '';
+  const readField = (name, anchor) => {
+    const localForm = anchor?.closest('form, [data-vf-inline-rfq]');
+    const localVal = localForm?.querySelector('[name="' + name + '"]')?.value;
+    if (localVal) return localVal;
+    return document.querySelector('#quote-form [name="' + name + '"]')?.value
+      || document.querySelector('[data-vf-inline-rfq] [name="' + name + '"]')?.value
+      || '';
+  };
   function placement(anchor) {
     if (anchor.dataset.whatsappPlacement) return anchor.dataset.whatsappPlacement;
     if (anchor.dataset.ctaPlacement) return anchor.dataset.ctaPlacement.includes('whatsapp') ? anchor.dataset.ctaPlacement : anchor.dataset.ctaPlacement + '_whatsapp';
@@ -68,21 +75,26 @@
     if (url.origin !== 'https://wa.me' || url.pathname !== '/' + PHONE) return;
     const previous = originals.get(anchor);
     const original = previous && previous.applied === anchor.href ? previous.original : anchor.href;
-    const message = new URL(original).searchParams.get('text') || '';
+    const baseMessage = new URL(original).searchParams.get('text') || '';
+    const inlineNotes = readField('requirements', anchor);
+    const message = inlineNotes && !baseMessage.includes(inlineNotes)
+      ? (baseMessage ? baseMessage + '\n' + inlineNotes : inlineNotes)
+      : baseMessage;
     const market = document.documentElement.dataset.marketCountry || '';
-    const country = readField('country') || COUNTRIES[market.toLowerCase().replace(/\s+/g, '-')] || (market.length > 2 ? market : '') || countryFromPath(location.pathname);
+    const country = readField('country', anchor) || COUNTRIES[market.toLowerCase().replace(/\s+/g, '-')] || (market.length > 2 ? market : '') || countryFromPath(location.pathname);
     const params = new URLSearchParams(location.search);
     const campaign = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'msclkid'].filter(key => params.get(key)).map(key => key + '=' + params.get(key)).join(', ');
-    const product = readField('door_type') || readField('product_name') || anchor.dataset.productName || (/^\/products\/[^/]+\/[^/]+/.test(location.pathname) ? document.querySelector('h1')?.textContent : '') || '';
+    const product = readField('door_type', anchor) || readField('product_name', anchor) || anchor.dataset.productName || (/^\/products\//.test(location.pathname) ? document.querySelector('main h1, h1')?.textContent : '') || '';
     anchor.href = getUrl({
       message, source: placement(anchor), pageTitle: document.title, pageUrl: location.origin + location.pathname,
-      intent: anchor.dataset.whatsappIntent || 'request_door_quote', campaign, product, quantity: readField('quantity'),
-      size: readField('size_information'), wallThickness: readField('wall_thickness'), scope: readField('supply_scope'),
-      hardware: readField('frame_hardware_requirements'), finish: readField('finish_state'),
-      country: [country, readField('destination_port')].filter(Boolean).join(' / '), date: readField('expected_purchase_date'),
+      intent: anchor.dataset.whatsappIntent || 'request_door_quote', campaign, product, quantity: readField('quantity', anchor),
+      size: readField('size_information', anchor), wallThickness: readField('wall_thickness', anchor), scope: readField('supply_scope', anchor),
+      hardware: readField('frame_hardware_requirements', anchor), finish: readField('finish_state', anchor),
+      country: [country, readField('destination_port', anchor)].filter(Boolean).join(' / '), date: readField('expected_purchase_date', anchor),
     });
     originals.set(anchor, { original, applied: anchor.href });
   }
+  window.visfurnWhatsAppPrefill.prepare = prepare;
   document.querySelectorAll('a[href*="wa.me/"]').forEach(prepare);
   function handle(event) {
     const anchor = event.target instanceof Element ? event.target.closest('a') : null;

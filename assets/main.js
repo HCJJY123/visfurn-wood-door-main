@@ -197,6 +197,7 @@ if (quoteForm) {
   let hasStarted = false;
   let isSubmitting = false;
   const successfulSubmissionIdsKey = 'vf_confirmed_quote_submission_ids';
+  const confirmedSubmissionIdsMemory = new Set();
   const status = document.querySelector('#quote-form-status');
   const submitButton = quoteForm.querySelector('button[type="submit"]');
   const fileName = quoteForm.querySelector('[data-file-name]');
@@ -214,19 +215,19 @@ if (quoteForm) {
   };
 
   const readConfirmedSubmissionIds = () => {
+    const merged = new Set(confirmedSubmissionIdsMemory);
     try {
       const value = getSessionStorage()?.getItem(successfulSubmissionIdsKey);
       const parsed = value ? JSON.parse(value) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (error) {
-      return [];
-    }
+      if (Array.isArray(parsed)) parsed.forEach((id) => merged.add(id));
+    } catch (error) {}
+    return Array.from(merged);
   };
 
   const recordConfirmedSubmissionId = (attemptId) => {
     if (!attemptId) return;
+    confirmedSubmissionIdsMemory.add(attemptId);
     const ids = readConfirmedSubmissionIds();
-    if (!ids.includes(attemptId)) ids.push(attemptId);
     try {
       getSessionStorage()?.setItem(successfulSubmissionIdsKey, JSON.stringify(ids.slice(-20)));
     } catch (error) {}
@@ -236,6 +237,20 @@ if (quoteForm) {
     if (!status) return;
     status.textContent = message;
     status.dataset.state = state;
+  };
+
+  const startNewInquiry = () => {
+    if (attemptField) attemptField.value = createSubmissionAttemptId();
+    setFormStatus('Ready for a new inquiry. Your next request will be submitted for delivery to rose@visfurn.com.', '');
+  };
+
+  const bindNewInquiryTriggers = () => {
+    if (!status || typeof status.querySelectorAll !== 'function') return;
+    status.querySelectorAll('[data-vf-quote-new-inquiry]').forEach((btn) => {
+      if (btn.dataset.vfBound === 'true') return;
+      btn.dataset.vfBound = 'true';
+      btn.addEventListener('click', startNewInquiry);
+    });
   };
 
   quoteForm.addEventListener('focusin', () => {
@@ -251,7 +266,32 @@ if (quoteForm) {
 
     const attemptId = ensureSubmissionAttemptId();
     if (attemptId && readConfirmedSubmissionIds().includes(attemptId)) {
-      setFormStatus('This inquiry was already confirmed. Please start a new inquiry if you need to send another request.', 'success');
+      const hasAttachmentNotice = Boolean(
+        status && (
+          status.dataset?.state === 'partial-success'
+          || (typeof status.querySelector === 'function' && status.querySelector('[data-attachment-fallback-notice="true"]'))
+        )
+      );
+      if (hasAttachmentNotice) {
+        if (typeof status.querySelector === 'function') {
+          const noticeBox = status.querySelector('[data-attachment-fallback-notice="true"]');
+          if (noticeBox && !noticeBox.querySelector('[data-vf-dup-note="true"]')) {
+            const dupNote = document.createElement('p');
+            dupNote.className = 'vf-attachment-notice__dup';
+            dupNote.dataset.vfDupNote = 'true';
+            dupNote.textContent = 'Your previous inquiry was already submitted. Click “Start a new inquiry” above before sending another request.';
+            noticeBox.appendChild(dupNote);
+          }
+          bindNewInquiryTriggers();
+        }
+        return;
+      }
+      if (status) {
+        status.dataset.state = 'success';
+        status.textContent = 'This inquiry was already confirmed. Please start a new inquiry if you need to send another request.';
+        status.innerHTML = 'This inquiry was already confirmed. <button type="button" class="vf-inline-rfq__reset" data-vf-quote-new-inquiry="true">Start a new inquiry</button> to send another request.';
+        bindNewInquiryTriggers();
+      }
       return;
     }
 
@@ -281,42 +321,122 @@ if (quoteForm) {
       : null);
     if (marketParameters) track('market_quote_submit_attempt', marketParameters);
     try {
-      const response = await fetch(quoteForm.action, {
-        method: 'POST',
-        body: new FormData(quoteForm),
-        headers: { Accept: 'application/json' }
-      });
+      const buildJsonPayload = (fd, noteExtra = '') => {
+        const payload = {};
+        if (fd && typeof fd.entries === 'function') {
+          for (const [key, val] of fd.entries()) {
+            if (typeof File !== 'undefined' && val instanceof File) continue;
+            if (val && typeof val === 'object' && 'size' in val && 'name' in val) continue;
+            if (val !== '' && val !== null && val !== undefined) {
+              payload[key] = String(val);
+            }
+          }
+        }
+        if (noteExtra) {
+          payload.requirements = payload.requirements ? `${payload.requirements}\n\n${noteExtra}` : noteExtra;
+        }
+        return payload;
+      };
+
+      const fileInput = quoteForm.querySelector('input[type="file"]');
+      const attachedFile = fileInput && fileInput.files && fileInput.files[0] && fileInput.files[0].size > 0
+        ? fileInput.files[0]
+        : null;
+      const rawFormData = new FormData(quoteForm);
+      let usedAttachmentFallback = false;
+      let response;
+
+      if (attachedFile) {
+        response = await fetch(quoteForm.action, {
+          method: 'POST',
+          body: rawFormData,
+          headers: { Accept: 'application/json' }
+        });
+        // If the form endpoint rejects the binary attachment (400/402/403/413/415), retry text fields as JSON
+        // and ALWAYS adopt the final fallback response so any subsequent error (e.g. 500/429) is reported accurately.
+        if (!response.ok && [400, 402, 403, 413, 415].includes(response.status)) {
+          const fallbackPayload = buildJsonPayload(
+            rawFormData,
+            `[Attachment not uploaded via web form: ${attachedFile.name} — buyer advised to email drawing directly to rose@visfurn.com]`
+          );
+          const fallbackResp = await fetch(quoteForm.action, {
+            method: 'POST',
+            body: JSON.stringify(fallbackPayload),
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
+          });
+          response = fallbackResp;
+          if (fallbackResp.ok) {
+            usedAttachmentFallback = true;
+          }
+        }
+      } else if (rawFormData && typeof rawFormData.entries === 'function') {
+        response = await fetch(quoteForm.action, {
+          method: 'POST',
+          body: JSON.stringify(buildJsonPayload(rawFormData)),
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
+        });
+      } else {
+        response = await fetch(quoteForm.action, {
+          method: 'POST',
+          body: rawFormData,
+          headers: { Accept: 'application/json' }
+        });
+      }
+
       const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         const details = Array.isArray(result.errors)
           ? result.errors.map((error) => error.message).filter(Boolean).join(' ')
           : '';
-        throw new Error(details || 'The inquiry could not be sent.');
+        const statusHint = response.status === 429
+          ? 'Too many requests right now. Please wait a moment and try again.'
+          : (details || `Request could not be completed (HTTP ${response.status || 'error'}).`);
+        throw new Error(statusHint);
       }
 
       quoteForm.reset();
       if (fileName) fileName.textContent = 'No file chosen';
-      setFormStatus('Thank you. Your inquiry has been sent to VISFURN. Redirecting you now…', 'success');
-      recordConfirmedSubmissionId(attemptId);
-      track('form_submit_success', submissionContext);
-      if (marketParameters) track('market_quote_submit_success', marketParameters);
+      const escapeStatusHtml = (str) => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const thankYouUrl = new URL('/quote-request-success', window.location.origin).href;
-      window.setTimeout(() => {
-        try {
-          window.location.replace(thankYouUrl);
-        } catch (redirectError) {
-          if (status) {
-            status.innerHTML = `Your inquiry was sent successfully. <a href="${thankYouUrl}">Open the thank-you page</a>.`;
-          }
+      recordConfirmedSubmissionId(attemptId);
+      const successEventContext = usedAttachmentFallback
+        ? { ...submissionContext, attachment_fallback: true, attachment_pending_email: true }
+        : submissionContext;
+      track('form_submit_success', successEventContext);
+      if (marketParameters) track('market_quote_submit_success', marketParameters);
+
+      if (usedAttachmentFallback && attachedFile) {
+        const safeFileName = escapeStatusHtml(attachedFile.name);
+        const mailtoSubject = encodeURIComponent(`VISFURN Drawing / Schedule Attachment: ${attachedFile.name}`);
+        const mailtoBody = encodeURIComponent(`Hello VISFURN team,\n\nI just submitted an inquiry on visfurn.com (Ref: ${attemptId || 'web-rfq'}). Please find my attached file (${attachedFile.name}) here.\n`);
+        const mailtoHref = `mailto:rose@visfurn.com?subject=${mailtoSubject}&body=${mailtoBody}`;
+        if (status) {
+          status.dataset.state = 'partial-success';
+          status.textContent = `Your text inquiry was submitted for delivery to rose@visfurn.com. However, your file "${attachedFile.name}" could not be uploaded automatically. Please email it directly to rose@visfurn.com.`;
+          status.innerHTML = `<div class="vf-attachment-notice" data-attachment-fallback-notice="true"><strong>✓ Text inquiry submitted for delivery to rose@visfurn.com</strong><p>⚠ Your file <code>${safeFileName}</code> was <strong>not</strong> attached automatically. Please email this file directly to <a href="${mailtoHref}" data-track="email_click">rose@visfurn.com</a> so our team receives your drawing or door schedule.</p><div class="vf-attachment-notice__actions"><a class="vf-attachment-notice__btn" href="${mailtoHref}" data-track="email_click">Email ${safeFileName} to rose@visfurn.com</a><button type="button" class="vf-attachment-notice__reset" data-vf-quote-new-inquiry="true">Start a new inquiry</button><a class="vf-attachment-notice__link" href="${thankYouUrl}">Continue to confirmation page →</a></div></div>`;
+          bindNewInquiryTriggers();
         }
-      }, 50);
-      window.setTimeout(() => {
-        if (window.location.pathname === '/quote-request-success' || !status || status.dataset.state !== 'success') return;
-        status.innerHTML = `Your inquiry was sent successfully. <a href="${thankYouUrl}">Open the thank-you page</a>.`;
-      }, 1200);
+      } else {
+        setFormStatus('Thank you. Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting you now…', 'success');
+        window.setTimeout(() => {
+          try {
+            window.location.replace(thankYouUrl);
+          } catch (redirectError) {
+            if (status) {
+              status.innerHTML = `Your inquiry was submitted successfully. <a href="${thankYouUrl}">Open the confirmation page</a> or <button type="button" class="vf-inline-rfq__reset" data-vf-quote-new-inquiry="true">start a new inquiry</button>.`;
+              bindNewInquiryTriggers();
+            }
+          }
+        }, 50);
+        window.setTimeout(() => {
+          if (window.location.pathname === '/quote-request-success' || !status || status.dataset.state !== 'success') return;
+          status.innerHTML = `Your inquiry was submitted successfully. <a href="${thankYouUrl}">Open the confirmation page</a> or <button type="button" class="vf-inline-rfq__reset" data-vf-quote-new-inquiry="true">start a new inquiry</button>.`;
+          bindNewInquiryTriggers();
+        }, 1200);
+      }
     } catch (error) {
-      setFormStatus(`We could not send the inquiry. ${error.message} Please email rose@visfurn.com directly if the problem continues.`, 'error');
+      setFormStatus(`We could not submit the inquiry (${error.message}). Your entered details remain in the form — please retry or email rose@visfurn.com directly.`, 'error');
       track('form_submit_error', submissionContext);
     } finally {
       isSubmitting = false;
@@ -1044,8 +1164,274 @@ setupFloatingActions();
 (() => {
   if (document.querySelector('script[data-vf-whatsapp-prefill]')) return;
   const script = document.createElement('script');
-  script.src = '/assets/whatsapp-inquiry-20261112.js';
+  script.src = '/assets/whatsapp-inquiry-20261112.js?v=20261212-rfq-v2';
   script.dataset.vfWhatsappPrefill = 'true';
   script.async = false;
   document.head.appendChild(script);
+})();
+
+// Phase A conversion ergonomics & inline Quick-RFQ widget on product/category pages (OPS-20261212-002).
+(() => {
+  if (!document.querySelector('link[href*="/assets/css/conversion-funnel.css"]')) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/assets/css/conversion-funnel.css?v=20261212-rfq-v2';
+    document.head.appendChild(link);
+  }
+
+  const pathname = window.location.pathname || '/';
+  if (document.querySelector('#quote-form') || document.querySelector('[data-vf-inline-rfq]')) return;
+  if (!pathname.startsWith('/products/')) return;
+
+  const main = document.querySelector('main');
+  if (!main) return;
+  const h1 = main.querySelector('h1');
+  const pageTitle = (h1?.textContent || document.title || 'VISFURN Door Inquiry').trim().slice(0, 120);
+  const escapeHtml = (str) => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const pathSegments = pathname.replace(/\/index\.html$|\.html$|\/$/, '').split('/').filter(Boolean);
+  const productSlug = pathSegments[pathSegments.length - 1] || 'products';
+  const contentCluster = pathSegments.length >= 2 ? pathSegments[1] : 'products';
+
+  const section = document.createElement('section');
+  section.className = 'vf-inline-rfq';
+  section.dataset.vfInlineRfq = 'true';
+  section.setAttribute('aria-labelledby', 'vf-inline-rfq-title');
+  const buildInlineWaHref = (country = '', quantity = '', notes = '') => {
+    const lines = [
+      'Hello VISFURN, I would like a quote for a door project.',
+      '',
+      `Door type / application: ${pageTitle}`,
+      `Quantity (sets): ${String(quantity || '').trim()}`,
+      `Destination country / port: ${String(country || '').trim()}`,
+    ];
+    if (String(notes || '').trim()) lines.push('', `Additional request: ${String(notes).trim()}`);
+    lines.push('', 'Please share a quotation with the supply scope, sample options and production lead time. Thank you.');
+    lines.push('', '--- Attribution ---', 'Source: inline_rfq_whatsapp', `Page: ${pageTitle}`, 'Intent: request_door_quote', `URL: ${window.location.origin}${pathname}`);
+    return `https://wa.me/8618830278977?text=${encodeURIComponent(lines.join('\n'))}`;
+  };
+  section.innerHTML = `
+    <div class="vf-inline-rfq__head">
+      <div>
+        <p class="vf-inline-rfq__eyebrow">Direct Factory Quotation Desk · VISFURN</p>
+        <h2 class="vf-inline-rfq__title" id="vf-inline-rfq-title">Request Quotation &amp; Sample Review for ${escapeHtml(pageTitle)}</h2>
+        <p class="vf-inline-rfq__sub">No full CAD schedule required to start. Standard bulk MOQ: 50 sets per order (minimum 10 sets per model); paid samples and smaller commercial trials are reviewed separately.</p>
+      </div>
+    </div>
+    <form class="vf-inline-rfq__form" action="https://formspree.io/f/xoeadjwv" method="post" novalidate>
+      <div class="vf-inline-rfq__grid vf-inline-rfq__grid--4">
+        <label class="vf-inline-rfq__field">Your Name *<input name="name" autocomplete="name" placeholder="Your name" required></label>
+        <label class="vf-inline-rfq__field">Business Email *<input name="_replyto" type="email" autocomplete="email" placeholder="name@company.com" required></label>
+        <label class="vf-inline-rfq__field">Destination Country<input name="country" autocomplete="country-name" placeholder="e.g. UAE, USA, Saudi Arabia"></label>
+        <label class="vf-inline-rfq__field">Estimated Quantity<input name="quantity" placeholder="e.g. 50 sets, or sample review"></label>
+        <label class="vf-inline-rfq__field vf-inline-rfq__field--wide">Door Needs / Questions<textarea name="requirements" rows="2" placeholder="Tell us door type, sizes, wall thickness, finish, or ask about FOB/EXW pricing and sample review."></textarea></label>
+      </div>
+      <input type="hidden" name="submission_attempt_id">
+      <div class="vf-inline-rfq__hp" aria-hidden="true"><input name="_gotcha" tabindex="-1" autocomplete="off"></div>
+      <div class="vf-inline-rfq__actions">
+        <button class="vf-inline-rfq__submit" type="submit">Request Factory Quote</button>
+        <a class="vf-inline-rfq__wa" href="${buildInlineWaHref()}" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="inline_rfq_whatsapp" data-product-name="${escapeHtml(pageTitle)}">Chat on WhatsApp (+86 188 3027 8977)</a>
+      </div>
+      <p class="vf-inline-rfq__status" role="status" aria-live="polite">Submitted for delivery to rose@visfurn.com · No obligation.</p>
+    </form>
+  `;
+
+  // B03: Mount immediately after the actual hero/grid block containing <h1> (supports both <section> and div.pdp-main-grid layouts).
+  const heroAnchor = h1?.closest('section, .pdp-main-grid, .vf-hero, .hero, .wpc-hero, .pvc-hero, .lab-hero, .brown-hero, .smart-hero')
+    || h1?.closest('main > *')
+    || main.querySelector(':scope > section:not(.visfurn-brand-attribution)');
+  if (heroAnchor && !heroAnchor.closest('form')) heroAnchor.after(section);
+  else main.appendChild(section);
+
+  const inlineForm = section.querySelector('form');
+  const inlineStatus = section.querySelector('.vf-inline-rfq__status');
+  const inlineSubmit = section.querySelector('button[type="submit"]');
+  const inlineWaLink = section.querySelector('a.vf-inline-rfq__wa');
+  const inlineAttemptField = inlineForm.querySelector('input[name="submission_attempt_id"]');
+  const confirmedIdsKey = 'vf_confirmed_quote_submission_ids';
+  const confirmedIdsMemory = new Set();
+  let started = false;
+  let busy = false;
+
+  const syncInlineWaHref = () => {
+    if (!inlineWaLink) return;
+    const country = inlineForm.querySelector('[name="country"]')?.value || '';
+    const quantity = inlineForm.querySelector('[name="quantity"]')?.value || '';
+    const notes = inlineForm.querySelector('[name="requirements"]')?.value || '';
+    inlineWaLink.href = buildInlineWaHref(country, quantity, notes);
+  };
+  inlineForm.addEventListener('input', syncInlineWaHref);
+  inlineForm.addEventListener('change', syncInlineWaHref);
+
+  const createAttemptId = () => {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    return `vf-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  };
+  const ensureInlineAttemptId = () => {
+    if (!inlineAttemptField) return '';
+    if (!inlineAttemptField.value) inlineAttemptField.value = createAttemptId();
+    return inlineAttemptField.value;
+  };
+  const readConfirmedIds = () => {
+    const merged = new Set(confirmedIdsMemory);
+    try {
+      const value = getSessionStorage()?.getItem(confirmedIdsKey);
+      const parsed = value ? JSON.parse(value) : [];
+      if (Array.isArray(parsed)) parsed.forEach((id) => merged.add(id));
+    } catch (error) {}
+    return Array.from(merged);
+  };
+  const recordConfirmedId = (id) => {
+    if (!id) return;
+    confirmedIdsMemory.add(id);
+    const ids = readConfirmedIds();
+    try {
+      getSessionStorage()?.setItem(confirmedIdsKey, JSON.stringify(ids.slice(-20)));
+    } catch (error) {}
+  };
+  const readAttributionContext = () => {
+    let firstCtx = {};
+    try { firstCtx = JSON.parse(window.localStorage?.getItem('vf_first_landing_context') || '{}') || {}; } catch (e) {}
+    let currentProductPage = pathname;
+    try { currentProductPage = getSessionStorage()?.getItem('vf_current_product_page') || pathname; } catch (e) {}
+    const urlParams = new URLSearchParams(window.location.search);
+    return {
+      landing_page: firstCtx.landing_page || pathname,
+      first_referrer: firstCtx.first_referrer || document.referrer || '',
+      ai_source: firstCtx.ai_source || '',
+      utm_source: firstCtx.utm_source || urlParams.get('utm_source') || '',
+      utm_medium: firstCtx.utm_medium || urlParams.get('utm_medium') || '',
+      utm_campaign: firstCtx.utm_campaign || urlParams.get('utm_campaign') || '',
+      gclid: firstCtx.gclid || urlParams.get('gclid') || '',
+      market_page: firstCtx.first_market_page || document.documentElement.dataset.marketPage || '',
+      first_product_page: firstCtx.first_product_page || pathname,
+      product_page: currentProductPage || pathname,
+      content_cluster: contentCluster
+    };
+  };
+
+  inlineForm.addEventListener('focusin', () => {
+    if (started) return;
+    started = true;
+    track('form_start', { page: pathname, inquiry_path: 'inline_product_rfq' });
+  });
+
+  inlineForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (busy) return;
+    if (!inlineForm.reportValidity()) return;
+    if (inlineForm.querySelector('[name="_gotcha"]')?.value) return;
+
+    const attemptId = ensureInlineAttemptId();
+    if (attemptId && readConfirmedIds().includes(attemptId)) {
+      inlineStatus.dataset.state = 'success';
+      inlineStatus.innerHTML = 'This inquiry was already confirmed. <button type="button" class="vf-inline-rfq__reset" data-vf-new-inquiry="true">Start a new inquiry</button>';
+      inlineStatus.querySelector('[data-vf-new-inquiry]')?.addEventListener('click', () => {
+        if (inlineAttemptField) inlineAttemptField.value = createAttemptId();
+        inlineStatus.dataset.state = '';
+        inlineStatus.textContent = 'Ready for a new inquiry · Submitted for delivery to rose@visfurn.com.';
+      });
+      return;
+    }
+
+    busy = true;
+    inlineSubmit.disabled = true;
+    inlineSubmit.setAttribute('aria-busy', 'true');
+    inlineStatus.dataset.state = 'sending';
+    inlineStatus.textContent = 'Submitting your inquiry…';
+
+    const attr = readAttributionContext();
+    const fd = new FormData(inlineForm);
+    const countryVal = String(fd.get('country') || '').trim();
+    const quantityVal = String(fd.get('quantity') || '').trim();
+    const payload = {
+      _subject: `VISFURN Inline Quote: ${pageTitle}`,
+      submission_attempt_id: attemptId,
+      name: String(fd.get('name') || '').trim(),
+      _replyto: String(fd.get('_replyto') || '').trim(),
+      country: countryVal,
+      quantity: quantityVal,
+      requirements: String(fd.get('requirements') || '').trim() || `Interested in ${pageTitle}`,
+      product_slug: productSlug,
+      product_name: pageTitle,
+      product_url: window.location.href,
+      source_page: pathname,
+      submission_page: pathname,
+      inquiry_path: 'inline_product_rfq',
+      landing_page: attr.landing_page,
+      first_referrer: attr.first_referrer,
+      ai_source: attr.ai_source,
+      utm_source: attr.utm_source,
+      utm_medium: attr.utm_medium,
+      utm_campaign: attr.utm_campaign,
+      gclid: attr.gclid,
+      market_page: attr.market_page,
+      first_product_page: attr.first_product_page,
+      product_page: attr.product_page,
+      content_cluster: attr.content_cluster
+    };
+
+    const submissionContext = {
+      page: pathname,
+      inquiry_path: 'inline_product_rfq',
+      submission_attempt_id: attemptId,
+      landing_page: attr.landing_page,
+      first_product_page: attr.first_product_page,
+      product_page: attr.product_page,
+      market_page: attr.market_page,
+      destination_country: countryVal,
+      utm_source: attr.utm_source,
+      utm_medium: attr.utm_medium,
+      utm_campaign: attr.utm_campaign,
+      gclid_present: Boolean(attr.gclid),
+      ai_source: attr.ai_source
+    };
+    const marketParameters = getMarketTrackingParameters() || (attr.market_page
+      ? { market_country: countryVal, market_page: attr.market_page, language: document.documentElement.lang || 'en' }
+      : null);
+
+    track('form_submit_attempt', submissionContext);
+    if (marketParameters) track('market_quote_submit_attempt', marketParameters);
+
+    try {
+      const resp = await fetch(inlineForm.action, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
+      });
+      const resJson = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const msg = Array.isArray(resJson.errors) ? resJson.errors.map((e) => e.message).filter(Boolean).join(' ') : '';
+        throw new Error(resp.status === 429 ? 'Too many requests; please retry shortly.' : (msg || `HTTP ${resp.status || 'error'}`));
+      }
+      recordConfirmedId(attemptId);
+      inlineForm.reset();
+      if (inlineAttemptField) inlineAttemptField.value = attemptId;
+      syncInlineWaHref();
+      inlineStatus.dataset.state = 'success';
+      inlineStatus.textContent = 'Thank you! Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting…';
+      track('form_submit_success', submissionContext);
+      if (marketParameters) track('market_quote_submit_success', marketParameters);
+      const thankYou = new URL('/quote-request-success', window.location.origin).href;
+      window.setTimeout(() => {
+        try {
+          window.location.replace(thankYou);
+        } catch (e) {
+          inlineStatus.innerHTML = `Your inquiry was submitted successfully. <a href="${thankYou}">Open the confirmation page</a> or <button type="button" class="vf-inline-rfq__reset" data-vf-new-inquiry="true">start a new inquiry</button>.`;
+          inlineStatus.querySelector('[data-vf-new-inquiry]')?.addEventListener('click', () => {
+            if (inlineAttemptField) inlineAttemptField.value = createAttemptId();
+            inlineStatus.dataset.state = '';
+            inlineStatus.textContent = 'Ready for a new inquiry · Submitted for delivery to rose@visfurn.com.';
+          });
+        }
+      }, 120);
+    } catch (err) {
+      inlineStatus.dataset.state = 'error';
+      inlineStatus.textContent = `Could not submit automatically (${err.message}). Your details remain in the form — please retry, email rose@visfurn.com, or chat on WhatsApp.`;
+      track('form_submit_error', submissionContext);
+    } finally {
+      busy = false;
+      inlineSubmit.disabled = false;
+      inlineSubmit.removeAttribute('aria-busy');
+    }
+  });
 })();
