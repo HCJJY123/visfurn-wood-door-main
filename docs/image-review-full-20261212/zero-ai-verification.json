@@ -1,0 +1,27 @@
+{
+  "dateBeijing": "2026-12-12",
+  "taskId": "OPS-20261212-001",
+  "baseSha": "10543d9bd1c81347084e2fa891944998d8af074e",
+  "pagesScanned": 182,
+  "homeTopBannerByteIdentical": true,
+  "homeTopBannerProtectedSlots": 2,
+  "formerlyProtectedNonHomeBannersCleaned": 93,
+  "formerlyProtectedVerifiedRealKept": 1,
+  "original87AiProvenanceResiduals": 0,
+  "formerlyProtected94NonHomeBannerResiduals": 0,
+  "sourceTreeAiResiduals": 0,
+  "distBuildChecked": true,
+  "distBuildAiResiduals": 0,
+  "distMediaVariantsDecoded": 120,
+  "sourceRasterDecodeFailures": 0,
+  "distMediaDecodeFailures": 0,
+  "newlyIntroducedMissingAssets": 0,
+  "preExistingBaselineMissingAssets": 63,
+  "preExistingMissingUniquePaths": [
+    "/assets/brand/visfurn-logo-door-v2-720.webp"
+  ],
+  "distMissingAssetsExclPreExisting": 0,
+  "jsonLdParseErrors": 0,
+  "unmatchedSkuPagesChecked": 24,
+  "unmatchedSkuSpecModuleFailures": 0
+}
