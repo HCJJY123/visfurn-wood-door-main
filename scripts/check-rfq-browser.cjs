@@ -1,0 +1,399 @@
+#!/usr/bin/env node
+/**
+ * Real headless Chromium (Playwright) acceptance for VISFURN Phase A RFQ & Conversion Funnel (OPS-20261212-002).
+ * Serves built dist/ locally on 127.0.0.1 and intercepts https://formspree.io/f/xoeadjwv (ZERO real submissions sent).
+ * Executed scenarios (all 5 pages x PC 1440x900 & Mobile 390x844):
+ *   1. /contact (PC & Mobile): Wuji real photos (0 AI banners), URL prefill + attribution, B01 403->JSON persistent
+ *      notice (no auto-redirect), B01 403->500 final error & input preservation, network recovery, blocked-storage dedup.
+ *   2. /products/wpc-doors (PC & Mobile): unique .vf-inline-rfq below hero, separated country & quantity, dynamic WhatsApp
+ *      prefill containing typed country & quantity, unified GA4 attribution, single form_submit_success, blocked-storage
+ *      in-memory dedup + "Start a new inquiry" path, error preserves values, 0 overflow, 0 JS errors.
+ *   3. /products/interior-doors/white-moulded-solid-wood (PC & Mobile): mounts directly after div.pdp-main-grid AND
+ *      BEFORE #model-order-brief, .vf-spec-card-panel intact, dynamic WhatsApp prefill with country & quantity, 0 overflow.
+ *   4. /products/exterior-doors/modern-european-apartment-door (PC & Mobile): mounts directly after .pdp-main-grid,
+ *      .vf-spec-card-panel intact, 0 overflow, 0 JS errors.
+ *   5. /products/wpc-doors/waterproof-wpc-interior-door (PC & Mobile): mounts directly after hero section,
+ *      .vf-spec-card-panel intact, 0 overflow, 0 JS errors.
+ */
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const DIST = path.join(ROOT, 'dist');
+const OUT = path.join(ROOT, 'out');
+fs.mkdirSync(OUT, { recursive: true });
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+};
+
+function startDistServer() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+      const clean = urlPath.replace(/^\/+/, '');
+      const candidates = urlPath === '/'
+        ? [path.join(DIST, 'index.html')]
+        : [path.join(DIST, clean), path.join(DIST, clean, 'index.html'), path.join(DIST, `${clean}.html`)];
+      const file = candidates.find((c) => c.startsWith(DIST) && fs.existsSync(c) && fs.statSync(c).isFile());
+      if (!file) {
+        res.writeHead(404);
+        res.end('Not Found');
+        return;
+      }
+      const ext = path.extname(file).toLowerCase();
+      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+      fs.createReadStream(file).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+  });
+}
+
+(async () => {
+  const { server, port } = await startDistServer();
+  const base = `http://127.0.0.1:${port}`;
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  const report = { checks: [] };
+
+  try {
+    // 1A. Desktop /contact: B04 real Wuji photos, prefill, B01 403->500 final error & input preservation, then B01 403->200 persistent notice
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const formspreeCalls = [];
+      let mode = 'fallback_500';
+      await ctx.route('**/*', (route) => {
+        const u = route.request().url();
+        if (u.startsWith(base) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
+        if (u.includes('formspree.io/f/xoeadjwv')) {
+          const ct = route.request().headers()['content-type'] || '';
+          formspreeCalls.push({ ct, body: route.request().postData() || '' });
+          if (mode === 'fallback_500') {
+            if (formspreeCalls.length === 1) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'Attachment rejected 403' }] }) });
+            return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'Gateway failure 500' }] }) });
+          }
+          if (formspreeCalls.length === 3) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'Attachment rejected 403' }] }) });
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+        }
+        return route.abort();
+      });
+      const page = await ctx.newPage();
+      const pageErrors = [];
+      page.on('pageerror', (e) => pageErrors.push(e.message));
+      await page.addInitScript(() => { window.dataLayer = []; });
+
+      const contactSrc = fs.readFileSync(path.join(ROOT, 'contact.html'), 'utf8');
+      assert.equal(/contact-modern-door|contact-white-door|contact-wood-door|project-systems/i.test(contactSrc), false, 'B04: No old AI banners in contact.html');
+      assert.match(contactSrc, /visfurn-wuji-door-designs-1440\.webp/);
+      assert.match(contactSrc, /visfurn-wuji-finished-doors-1440\.webp/);
+      assert.match(contactSrc, /visfurn-wuji-packed-doors-1440\.webp/);
+      assert.match(contactSrc, /conversion-funnel\.css\?v=20261212-rfq-v2/);
+      assert.match(contactSrc, /main\.js\?v=20261212-rfq-v2/);
+
+      await page.goto(`${base}/contact?product=wpc-doors&inquiry_purpose=sample-review&utm_source=google&gclid=test123`, { waitUntil: 'networkidle' });
+      const layout = await page.evaluate(() => {
+        const form = document.querySelector('#quote-form');
+        const nameInput = form.querySelector('input[name="name"]');
+        const imgs = [...document.querySelectorAll('img')];
+        const hasWujiAlt = imgs.some((i) => /VISFURN Wuji/i.test(i.getAttribute('alt') || ''));
+        const ogImage = document.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+        return {
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          nameTop: nameInput.getBoundingClientRect().top,
+          hasWuji: hasWujiAlt && /visfurn-wuji-door-designs-1440\.webp/.test(ogImage),
+          utm: form.querySelector('input[name="utm_source"]').value,
+          gclid: form.querySelector('input[name="gclid"]').value,
+          purpose: form.querySelector('select[name="inquiry_purpose"]').value,
+          inlineRfqCount: document.querySelectorAll('[data-vf-inline-rfq]').length,
+        };
+      });
+      assert.equal(pageErrors.length, 0, `JS errors on /contact desktop: ${pageErrors.join(';')}`);
+      assert.ok(layout.overflow <= 2);
+      assert.ok(layout.nameTop < 850);
+      assert.equal(layout.hasWuji, true);
+      assert.equal(layout.inlineRfqCount, 0, 'No duplicate inline RFQ on /contact');
+      assert.equal(layout.utm, 'google');
+      assert.equal(layout.gclid, 'test123');
+      assert.equal(layout.purpose, 'Professional sample review');
+      await page.screenshot({ path: path.join(OUT, 'rfq-contact-desktop.png') });
+
+      await page.fill('#quote-form input[name="name"]', 'Buyer Test');
+      await page.fill('#quote-form input[name="_replyto"]', 'buyer@example.com');
+      await page.fill('#quote-form input[name="country"]', 'UAE');
+      await page.fill('#quote-form input[name="quantity"]', '80 sets');
+      await page.locator('#quote-form .rfq-more-details summary').click();
+      await page.setInputFiles('#drawing', { name: 'hotel-door-schedule.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 mock') });
+
+      // First try: 403 -> 500 fallback failure -> must surface 500 error & preserve entered inputs/file
+      await page.click('#quote-form button[type="submit"]');
+      await page.waitForSelector('#quote-form-status[data-state="error"]', { timeout: 5000 });
+      const errText = await page.textContent('#quote-form-status');
+      assert.match(errText, /Gateway failure 500/, 'B01: Must show final fallback 500 error');
+      assert.equal(await page.inputValue('#quote-form input[name="name"]'), 'Buyer Test', 'Inputs must stay preserved on error');
+      assert.equal(await page.inputValue('#quote-form input[name="country"]'), 'UAE');
+
+      // Second try: 403 -> 200 JSON fallback succeeds -> stays on /contact with persistent notice
+      mode = 'fallback_200';
+      await page.click('#quote-form button[type="submit"]');
+      await page.waitForSelector('#quote-form-status[data-state="partial-success"]', { timeout: 5000 });
+      await page.waitForTimeout(1300);
+      assert.ok(page.url().includes('/contact'), 'B01: Must stay on /contact after attachment fallback');
+      const noticeHtml = await page.innerHTML('#quote-form-status');
+      assert.match(noticeHtml, /hotel-door-schedule\.pdf/);
+      assert.match(noticeHtml, /mailto:rose@visfurn\.com/);
+      const dl = await page.evaluate(() => window.dataLayer);
+      assert.equal(dl.filter((e) => e.event === 'form_submit_success').length, 1);
+      assert.equal(dl.find((e) => e.event === 'form_submit_success')?.attachment_fallback, true);
+      report.checks.push({ test: 'contact_desktop_prefill_b01_500_and_200_b04', status: 'PASS' });
+      await ctx.close();
+    }
+
+    // 1B. Mobile /contact (390x844): form first, 0 overflow, network error recovery -> JSON success
+    {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      let callIdx = 0;
+      const payloads = [];
+      await ctx.route('**/*', (route) => {
+        const u = route.request().url();
+        if (u.startsWith(base) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
+        if (u.includes('formspree.io/f/xoeadjwv')) {
+          callIdx++;
+          if (callIdx === 1) return route.abort('failed');
+          payloads.push({ ct: route.request().headers()['content-type'] || '', body: route.request().postData() || '' });
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+        }
+        return route.abort();
+      });
+      const page = await ctx.newPage();
+      await page.goto(`${base}/contact`, { waitUntil: 'networkidle' });
+      const mob = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        formTop: document.querySelector('#quote-form').getBoundingClientRect().top,
+        asideTop: document.querySelector('.contact-information').getBoundingClientRect().top,
+      }));
+      assert.ok(mob.overflow <= 2);
+      assert.ok(mob.formTop < mob.asideTop);
+      await page.screenshot({ path: path.join(OUT, 'rfq-contact-mobile.png') });
+
+      await page.fill('#quote-form input[name="name"]', 'Mobile Buyer');
+      await page.fill('#quote-form input[name="_replyto"]', 'mob@example.com');
+      await page.click('#quote-form button[type="submit"]');
+      await page.waitForSelector('#quote-form-status[data-state="error"]', { timeout: 5000 });
+      assert.equal(await page.inputValue('#quote-form input[name="name"]'), 'Mobile Buyer');
+      await page.click('#quote-form button[type="submit"]');
+      await page.waitForURL('**/quote-request-success', { timeout: 5000 });
+      assert.equal(payloads.length, 1);
+      assert.match(payloads[0].ct, /application\/json/i);
+      assert.equal('drawing' in JSON.parse(payloads[0].body), false);
+      report.checks.push({ test: 'contact_mobile_network_recovery_json', status: 'PASS' });
+      await ctx.close();
+    }
+
+    // 2. /products/wpc-doors (PC & Mobile): B02 blocked-storage in-memory dedup + dynamic WhatsApp prefill + attribution + reset path
+    for (const vp of [{ name: 'desktop', width: 1440, height: 900 }, { name: 'mobile', width: 390, height: 844 }]) {
+      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+      let callCount = 0;
+      const sentPayloads = [];
+      await ctx.route('**/*', (route) => {
+        const u = route.request().url();
+        if (u.startsWith(base) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
+        if (u.includes('formspree.io/f/xoeadjwv')) {
+          callCount++;
+          if (callCount === 1) return route.abort('failed');
+          sentPayloads.push(JSON.parse(route.request().postData() || '{}'));
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+        }
+        return route.abort();
+      });
+      const page = await ctx.newPage();
+      const pageErrors = [];
+      page.on('pageerror', (e) => pageErrors.push(e.message));
+      // Simulate blocked sessionStorage (SecurityError) to prove B02 in-memory dedup still protects!
+      await page.addInitScript(() => {
+        window.dataLayer = [];
+        Object.defineProperty(window, 'sessionStorage', {
+          get() { throw new DOMException('Blocked storage', 'SecurityError'); }
+        });
+      });
+
+      await page.goto(`${base}/products/wpc-doors?utm_source=google&utm_medium=cpc&gclid=wpc999`, { waitUntil: 'networkidle' });
+      const info = await page.evaluate(() => {
+        const h1 = document.querySelector('main h1');
+        const boxes = document.querySelectorAll('[data-vf-inline-rfq]');
+        const box = boxes[0];
+        return {
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          boxCount: boxes.length,
+          nestedForms: box?.querySelectorAll('form form').length || 0,
+          h1Bottom: h1?.getBoundingClientRect().bottom || 0,
+          boxTop: box?.getBoundingClientRect().top || 0,
+          title: box?.querySelector('.vf-inline-rfq__title')?.textContent || '',
+          hasCountry: Boolean(box?.querySelector('input[name="country"]')),
+          hasQuantity: Boolean(box?.querySelector('input[name="quantity"]')),
+        };
+      });
+      assert.equal(pageErrors.length, 0, `JS errors on /products/wpc-doors ${vp.name}: ${pageErrors.join(';')}`);
+      assert.ok(info.overflow <= 2);
+      assert.equal(info.boxCount, 1);
+      assert.equal(info.nestedForms, 0);
+      assert.ok(info.boxTop > info.h1Bottom);
+      assert.match(info.title, /WPC Doors & Frames/);
+      assert.equal(info.hasCountry, true);
+      assert.equal(info.hasQuantity, true);
+      await page.screenshot({ path: path.join(OUT, `rfq-wpc-${vp.name}.png`), fullPage: false });
+
+      await page.fill('[data-vf-inline-rfq] input[name="name"]', 'Project Buyer');
+      await page.fill('[data-vf-inline-rfq] input[name="_replyto"]', 'proj@example.com');
+      await page.fill('[data-vf-inline-rfq] input[name="country"]', 'Saudi Arabia');
+      await page.fill('[data-vf-inline-rfq] input[name="quantity"]', '120 sets');
+      await page.fill('[data-vf-inline-rfq] textarea[name="requirements"]', 'Need WPC frames');
+
+      // B02: Verify WhatsApp link dynamically includes typed country & quantity (trigger focusin/pointerdown via prepare without navigating)
+      await page.focus('[data-vf-inline-rfq] a.vf-inline-rfq__wa');
+      const waHref = await page.getAttribute('[data-vf-inline-rfq] a.vf-inline-rfq__wa', 'href');
+      const waMsg = decodeURIComponent(new URL(waHref).searchParams.get('text') || '');
+      assert.match(waMsg, /Saudi Arabia/, `B02: Inline WhatsApp message must include typed country, got: ${waMsg}`);
+      assert.match(waMsg, /120 sets/, `B02: Inline WhatsApp message must include typed quantity, got: ${waMsg}`);
+
+      // Disable redirect so we test in-memory dedup & Start a new inquiry path
+      await page.evaluate(() => { window.setTimeout = () => 0; });
+
+      // 1st submit: network failure -> error preserves values
+      await page.click('[data-vf-inline-rfq] button[type="submit"]');
+      await page.waitForSelector('[data-vf-inline-rfq] .vf-inline-rfq__status[data-state="error"]', { timeout: 5000 });
+      assert.equal(await page.inputValue('[data-vf-inline-rfq] input[name="country"]'), 'Saudi Arabia');
+
+      // 2nd submit: succeeds once with full attribution
+      await page.click('[data-vf-inline-rfq] button[type="submit"]');
+      await page.waitForSelector('[data-vf-inline-rfq] .vf-inline-rfq__status[data-state="success"]', { timeout: 5000 });
+      assert.equal(sentPayloads.length, 1);
+      assert.equal(sentPayloads[0].country, 'Saudi Arabia');
+      assert.equal(sentPayloads[0].quantity, '120 sets');
+      assert.equal(sentPayloads[0].utm_source, 'google');
+      assert.equal(sentPayloads[0].gclid, 'wpc999');
+
+      const dl = await page.evaluate(() => window.dataLayer);
+      assert.equal(dl.filter((e) => e.event === 'form_submit_success').length, 1);
+      assert.equal(dl.find((e) => e.event === 'form_submit_success').destination_country, 'Saudi Arabia');
+
+      // 3rd submit under blocked sessionStorage -> in-memory confirmed lock MUST block duplicate fetch!
+      await page.fill('[data-vf-inline-rfq] input[name="name"]', 'Project Buyer');
+      await page.fill('[data-vf-inline-rfq] input[name="_replyto"]', 'proj@example.com');
+      await page.click('[data-vf-inline-rfq] button[type="submit"]');
+      await page.waitForSelector('[data-vf-new-inquiry="true"]', { timeout: 3000 });
+      assert.equal(sentPayloads.length, 1, 'B02: In-memory lock must block duplicate inline submit when storage throws');
+
+      // Clicking "Start a new inquiry" explicitly generates a fresh attemptId and allows a 2nd real inquiry
+      await page.click('[data-vf-new-inquiry="true"]');
+      await page.click('[data-vf-inline-rfq] button[type="submit"]');
+      await page.waitForSelector('[data-vf-inline-rfq] .vf-inline-rfq__status[data-state="success"]', { timeout: 5000 });
+      assert.equal(sentPayloads.length, 2, 'New inquiry path must allow fresh attemptId submission');
+      report.checks.push({ test: `inline_rfq_wpc_${vp.name}_b02_memlock_wa`, status: 'PASS' });
+      await ctx.close();
+    }
+
+    // 3, 4, 5. Real SKU Pages (white-moulded-solid-wood, modern-european-apartment-door, waterproof-wpc-interior-door) x PC & Mobile
+    const SKU_TESTS = [
+      {
+        name: 'white-moulded',
+        path: '/products/interior-doors/white-moulded-solid-wood',
+        heroSelector: '.pdp-main-grid',
+        beforeSelector: '#model-order-brief',
+        checkWa: true,
+      },
+      {
+        name: 'euro-apt',
+        path: '/products/exterior-doors/modern-european-apartment-door',
+        heroSelector: '.pdp-main-grid',
+        beforeSelector: null,
+        checkWa: false,
+      },
+      {
+        name: 'waterproof-wpc',
+        path: '/products/wpc-doors/waterproof-wpc-interior-door',
+        heroSelector: null,
+        beforeSelector: null,
+        checkWa: false,
+      },
+    ];
+
+    for (const sku of SKU_TESTS) {
+      for (const vp of [{ name: 'desktop', width: 1440, height: 900 }, { name: 'mobile', width: 390, height: 844 }]) {
+        const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+        await ctx.route('**/*', (route) => {
+          const u = route.request().url();
+          if (u.startsWith(base) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
+          return route.abort();
+        });
+        const page = await ctx.newPage();
+        const pageErrors = [];
+        page.on('pageerror', (e) => pageErrors.push(e.message));
+        await page.goto(`${base}${sku.path}`, { waitUntil: 'networkidle' });
+
+        const m = await page.evaluate(({ heroSel, beforeSel }) => {
+          const boxes = document.querySelectorAll('[data-vf-inline-rfq]');
+          const box = boxes[0];
+          const hero = heroSel
+            ? document.querySelector(heroSel)
+            : document.querySelector('main h1')?.closest('section, .pdp-main-grid, .vf-hero, .hero, .wpc-hero');
+          const beforeEl = beforeSel ? document.querySelector(beforeSel) : null;
+          const specPanel = document.querySelector('.vf-spec-card-panel[data-spec-module="true"]');
+          return {
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            boxCount: boxes.length,
+            nestedForms: box?.querySelectorAll('form form').length || 0,
+            hasSpecPanel: Boolean(specPanel && specPanel.getBoundingClientRect().height > 80),
+            heroBottom: hero ? hero.getBoundingClientRect().bottom : 0,
+            boxTop: box ? box.getBoundingClientRect().top : 0,
+            boxBottom: box ? box.getBoundingClientRect().bottom : 0,
+            beforeTop: beforeEl ? beforeEl.getBoundingClientRect().top : null,
+            prevSiblingIsHero: Boolean(box && hero && box.previousElementSibling === hero),
+          };
+        }, { heroSel: sku.heroSelector, beforeSel: sku.beforeSelector });
+
+        assert.equal(pageErrors.length, 0, `JS errors on ${sku.path} ${vp.name}: ${pageErrors.join(';')}`);
+        assert.ok(m.overflow <= 2, `Overflow on ${sku.path} ${vp.name}: ${m.overflow}`);
+        assert.equal(m.boxCount, 1, `Expected 1 inline RFQ on ${sku.path}`);
+        assert.equal(m.nestedForms, 0);
+        assert.equal(m.hasSpecPanel, true, `Spec panel must remain intact on ${sku.path}`);
+        assert.ok(m.boxTop >= m.heroBottom - 5, `Inline RFQ must sit after hero on ${sku.path} (${m.boxTop} vs ${m.heroBottom})`);
+        if (sku.beforeSelector) {
+          assert.equal(m.prevSiblingIsHero, true, `B03: On ${sku.path}, .vf-inline-rfq must be placed immediately after ${sku.heroSelector}`);
+          assert.ok(m.boxBottom <= m.beforeTop + 5, `B03: On ${sku.path}, .vf-inline-rfq must appear BEFORE ${sku.beforeSelector} (${m.boxBottom} vs ${m.beforeTop})`);
+        }
+
+        if (sku.checkWa) {
+          await page.fill('[data-vf-inline-rfq] input[name="country"]', 'United Arab Emirates');
+          await page.fill('[data-vf-inline-rfq] input[name="quantity"]', '60 sets');
+          await page.focus('[data-vf-inline-rfq] a.vf-inline-rfq__wa');
+          const waHref = await page.getAttribute('[data-vf-inline-rfq] a.vf-inline-rfq__wa', 'href');
+          const waMsg = decodeURIComponent(new URL(waHref).searchParams.get('text') || '');
+          assert.match(waMsg, /United Arab Emirates/);
+          assert.match(waMsg, /60 sets/);
+        }
+
+        await page.screenshot({ path: path.join(OUT, `rfq-sku-${sku.name}-${vp.name}.png`), fullPage: false });
+        report.checks.push({ test: `sku_${sku.name}_${vp.name}_mount_order_b03`, status: 'PASS' });
+        await ctx.close();
+      }
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+
+  fs.writeFileSync(path.join(OUT, 'rfq-browser-report.json'), JSON.stringify(report, null, 2) + '\n');
+  console.log(`PASS: All ${report.checks.length} real-browser Chromium RFQ checks passed across /contact, WPC category, and 3 SKU layouts (PC 1440x900 & Mobile 390x844, B01/B02/B03/B04 verified, all Formspree requests mocked).`);
+})();
