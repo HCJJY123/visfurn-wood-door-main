@@ -632,7 +632,6 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     whatsapp.rel = 'nofollow noopener';
     whatsapp.setAttribute('aria-label', 'WhatsApp');
     whatsapp.innerHTML = `<span aria-hidden="true">${whatsappSvg}</span><span data-vf-i18n-label data-vf-source-text="WhatsApp">${getTranslation('WhatsApp')}</span>`;
-    document.body.appendChild(whatsapp);
     const inquiry = document.createElement('a');
     inquiry.className = 'vf-inquiry-float';
     inquiry.href = getPageQuoteHref();
@@ -640,33 +639,37 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     inquiry.dataset.vfSourceText = 'Get Quote';
     inquiry.dataset.vfI18n = 'Get Quote';
     inquiry.innerHTML = '<span aria-hidden="true">↗</span><span data-vf-i18n-label data-vf-source-text="Get Quote">' + getTranslation('Get Quote') + '</span>';
-    document.body.appendChild(inquiry);
+    const actions = document.createElement('div');
+    actions.className = 'vf-floating-actions';
+    actions.append(whatsapp, inquiry);
+    document.body.appendChild(actions);
 
-    const mobileActionsSentinel = document.createElement('div');
-    mobileActionsSentinel.setAttribute('aria-hidden', 'true');
-    mobileActionsSentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;';
-    document.body.prepend(mobileActionsSentinel);
+    // A tablet may have a trackpad, so portrait layout cannot rely on the primary pointer.
+    const tablet = window.matchMedia('(min-width: 621px) and (max-width: 1199px) and (orientation: portrait), (min-width: 621px) and (any-pointer: coarse)');
 
-    let mobileActionsPastThreshold = false;
+    const mobile = window.matchMedia('(max-width: 620px), (pointer: coarse)');
+    let threshold;
+    let visible;
     const syncMobileActions = () => {
-      const isMobile = window.matchMedia('(max-width: 620px), (pointer: coarse)').matches;
-      document.body.classList.toggle('vf-mobile-actions-visible', isMobile && mobileActionsPastThreshold);
+      const show = window.scrollY >= threshold;
+      if (show === visible) return;
+      visible = show;
+      actions.hidden = tablet.matches && !show;
+      document.body.classList.toggle('vf-mobile-actions-visible', show);
     };
-
-    if ('IntersectionObserver' in window) {
-      let mobileActionsObserver;
-      const attachMobileActionsObserver = () => {
-        const threshold = Math.max(240, Math.round(window.innerHeight * 0.9));
-        if (mobileActionsObserver) mobileActionsObserver.disconnect();
-        mobileActionsObserver = new IntersectionObserver((entries) => {
-          mobileActionsPastThreshold = !entries[0].isIntersecting;
-          syncMobileActions();
-        }, { rootMargin: `${threshold}px 0px 0px 0px` });
-        mobileActionsObserver.observe(mobileActionsSentinel);
-      };
-      attachMobileActionsObserver();
-      window.addEventListener('resize', attachMobileActionsObserver);
-    }
+    const updateLayout = () => {
+      actions.classList.toggle('vf-tablet-actions', tablet.matches);
+      threshold = tablet.matches ? window.innerHeight
+        : mobile.matches ? Math.max(240, Math.round(window.innerHeight * 0.9)) : Infinity;
+      visible = undefined;
+      syncMobileActions();
+    };
+    updateLayout();
+    window.addEventListener('scroll', syncMobileActions, { passive: true });
+    window.addEventListener('resize', updateLayout);
+    window.addEventListener('pageshow', updateLayout);
+    tablet.addEventListener('change', updateLayout);
+    mobile.addEventListener('change', updateLayout);
   };
 
   const setupImageFallbacks = () => {
