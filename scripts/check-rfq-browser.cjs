@@ -153,10 +153,34 @@ function startDistServer() {
       const noticeHtml = await page.innerHTML('#quote-form-status');
       assert.match(noticeHtml, /hotel-door-schedule\.pdf/);
       assert.match(noticeHtml, /mailto:rose@visfurn\.com/);
+      assert.match(noticeHtml, /data-vf-quote-new-inquiry="true"/);
+      const firstAttemptId = await page.inputValue('#quote-form input[name="submission_attempt_id"]');
+      assert.ok(firstAttemptId.length > 5);
       const dl = await page.evaluate(() => window.dataLayer);
       assert.equal(dl.filter((e) => e.event === 'form_submit_success').length, 1);
       assert.equal(dl.find((e) => e.event === 'form_submit_success')?.attachment_fallback, true);
-      report.checks.push({ test: 'contact_desktop_prefill_b01_500_and_200_b04', status: 'PASS' });
+
+      // B02 main-form closing check:
+      // (a) Submitting another inquiry BEFORE clicking "Start a new inquiry" is blocked AND preserves the attachment notice intact!
+      const callsBeforeDup = formspreeCalls.length;
+      await page.fill('#quote-form input[name="name"]', 'Second Inquiry Blocked');
+      await page.fill('#quote-form input[name="_replyto"]', 'second@example.com');
+      await page.click('#quote-form button[type="submit"]');
+      await page.waitForSelector('#quote-form-status [data-vf-dup-note="true"]', { timeout: 3000 });
+      assert.equal(formspreeCalls.length, callsBeforeDup, 'Confirmed attempt must block duplicate submit on main form');
+      assert.equal(await page.getAttribute('#quote-form-status', 'data-state'), 'partial-success', 'Duplicate block must preserve partial-success state');
+      const noticeAfterDup = await page.innerHTML('#quote-form-status');
+      assert.match(noticeAfterDup, /hotel-door-schedule\.pdf/, 'Duplicate block must NOT overwrite attachment filename');
+      assert.match(noticeAfterDup, /mailto:rose@visfurn\.com/, 'Duplicate block must NOT overwrite mailto link');
+
+      // (b) Clicking "Start a new inquiry" generates a NEW submission_attempt_id and allows submitting the 2nd inquiry cleanly!
+      await page.click('#quote-form-status [data-vf-quote-new-inquiry="true"]');
+      const secondAttemptId = await page.inputValue('#quote-form input[name="submission_attempt_id"]');
+      assert.ok(secondAttemptId.length > 5 && secondAttemptId !== firstAttemptId, `Start a new inquiry must generate fresh attemptId (${secondAttemptId} vs ${firstAttemptId})`);
+      await page.click('#quote-form button[type="submit"]');
+      await page.waitForURL('**/quote-request-success', { timeout: 5000 });
+      assert.equal(formspreeCalls.length, callsBeforeDup + 1, 'New inquiry with fresh attemptId must submit cleanly');
+      report.checks.push({ test: 'contact_desktop_prefill_b01_500_200_b02_new_inquiry_b04', status: 'PASS' });
       await ctx.close();
     }
 

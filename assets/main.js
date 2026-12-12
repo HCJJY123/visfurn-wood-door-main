@@ -239,6 +239,20 @@ if (quoteForm) {
     status.dataset.state = state;
   };
 
+  const startNewInquiry = () => {
+    if (attemptField) attemptField.value = createSubmissionAttemptId();
+    setFormStatus('Ready for a new inquiry. Your next request will be submitted for delivery to rose@visfurn.com.', '');
+  };
+
+  const bindNewInquiryTriggers = () => {
+    if (!status || typeof status.querySelectorAll !== 'function') return;
+    status.querySelectorAll('[data-vf-quote-new-inquiry]').forEach((btn) => {
+      if (btn.dataset.vfBound === 'true') return;
+      btn.dataset.vfBound = 'true';
+      btn.addEventListener('click', startNewInquiry);
+    });
+  };
+
   quoteForm.addEventListener('focusin', () => {
     if (hasStarted) return;
     hasStarted = true;
@@ -252,7 +266,32 @@ if (quoteForm) {
 
     const attemptId = ensureSubmissionAttemptId();
     if (attemptId && readConfirmedSubmissionIds().includes(attemptId)) {
-      setFormStatus('This inquiry was already confirmed. Please start a new inquiry if you need to send another request.', 'success');
+      const hasAttachmentNotice = Boolean(
+        status && (
+          status.dataset?.state === 'partial-success'
+          || (typeof status.querySelector === 'function' && status.querySelector('[data-attachment-fallback-notice="true"]'))
+        )
+      );
+      if (hasAttachmentNotice) {
+        if (typeof status.querySelector === 'function') {
+          const noticeBox = status.querySelector('[data-attachment-fallback-notice="true"]');
+          if (noticeBox && !noticeBox.querySelector('[data-vf-dup-note="true"]')) {
+            const dupNote = document.createElement('p');
+            dupNote.className = 'vf-attachment-notice__dup';
+            dupNote.dataset.vfDupNote = 'true';
+            dupNote.textContent = 'Your previous inquiry was already submitted. Click “Start a new inquiry” above before sending another request.';
+            noticeBox.appendChild(dupNote);
+          }
+          bindNewInquiryTriggers();
+        }
+        return;
+      }
+      if (status) {
+        status.dataset.state = 'success';
+        status.textContent = 'This inquiry was already confirmed. Please start a new inquiry if you need to send another request.';
+        status.innerHTML = 'This inquiry was already confirmed. <button type="button" class="vf-inline-rfq__reset" data-vf-quote-new-inquiry="true">Start a new inquiry</button> to send another request.';
+        bindNewInquiryTriggers();
+      }
       return;
     }
 
@@ -375,7 +414,8 @@ if (quoteForm) {
         if (status) {
           status.dataset.state = 'partial-success';
           status.textContent = `Your text inquiry was submitted for delivery to rose@visfurn.com. However, your file "${attachedFile.name}" could not be uploaded automatically. Please email it directly to rose@visfurn.com.`;
-          status.innerHTML = `<div class="vf-attachment-notice" data-attachment-fallback-notice="true"><strong>✓ Text inquiry submitted for delivery to rose@visfurn.com</strong><p>⚠ Your file <code>${safeFileName}</code> was <strong>not</strong> attached automatically. Please email this file directly to <a href="${mailtoHref}" data-track="email_click">rose@visfurn.com</a> so our team receives your drawing or door schedule.</p><div class="vf-attachment-notice__actions"><a class="vf-attachment-notice__btn" href="${mailtoHref}" data-track="email_click">Email ${safeFileName} to rose@visfurn.com</a><a class="vf-attachment-notice__link" href="${thankYouUrl}">Continue to confirmation page →</a></div></div>`;
+          status.innerHTML = `<div class="vf-attachment-notice" data-attachment-fallback-notice="true"><strong>✓ Text inquiry submitted for delivery to rose@visfurn.com</strong><p>⚠ Your file <code>${safeFileName}</code> was <strong>not</strong> attached automatically. Please email this file directly to <a href="${mailtoHref}" data-track="email_click">rose@visfurn.com</a> so our team receives your drawing or door schedule.</p><div class="vf-attachment-notice__actions"><a class="vf-attachment-notice__btn" href="${mailtoHref}" data-track="email_click">Email ${safeFileName} to rose@visfurn.com</a><button type="button" class="vf-attachment-notice__reset" data-vf-quote-new-inquiry="true">Start a new inquiry</button><a class="vf-attachment-notice__link" href="${thankYouUrl}">Continue to confirmation page →</a></div></div>`;
+          bindNewInquiryTriggers();
         }
       } else {
         setFormStatus('Thank you. Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting you now…', 'success');
@@ -384,13 +424,15 @@ if (quoteForm) {
             window.location.replace(thankYouUrl);
           } catch (redirectError) {
             if (status) {
-              status.innerHTML = `Your inquiry was submitted successfully. <a href="${thankYouUrl}">Open the confirmation page</a>.`;
+              status.innerHTML = `Your inquiry was submitted successfully. <a href="${thankYouUrl}">Open the confirmation page</a> or <button type="button" class="vf-inline-rfq__reset" data-vf-quote-new-inquiry="true">start a new inquiry</button>.`;
+              bindNewInquiryTriggers();
             }
           }
         }, 50);
         window.setTimeout(() => {
           if (window.location.pathname === '/quote-request-success' || !status || status.dataset.state !== 'success') return;
-          status.innerHTML = `Your inquiry was submitted successfully. <a href="${thankYouUrl}">Open the confirmation page</a>.`;
+          status.innerHTML = `Your inquiry was submitted successfully. <a href="${thankYouUrl}">Open the confirmation page</a> or <button type="button" class="vf-inline-rfq__reset" data-vf-quote-new-inquiry="true">start a new inquiry</button>.`;
+          bindNewInquiryTriggers();
         }, 1200);
       }
     } catch (error) {

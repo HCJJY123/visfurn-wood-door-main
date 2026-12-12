@@ -90,7 +90,14 @@ async function run() {
    assert.equal(timeoutsC, 0, `HTTP ${code} fallback must NOT schedule auto-redirect`);
    assert.match(statusC.innerHTML, /door-schedule\.pdf/);
    assert.match(statusC.innerHTML, /mailto:rose@visfurn\.com/);
+   assert.match(statusC.innerHTML, /data-vf-quote-new-inquiry="true"/, 'Partial-success notice must include Start a new inquiry trigger');
    assert.equal(eventsC.find(e=>e.event==='form_submit_success')?.attachment_fallback, true);
+   // Duplicate submit while partial-success notice is visible MUST NOT overwrite attachment notice!
+   const savedNoticeHtml = statusC.innerHTML;
+   await handlersC.submit({preventDefault(){}});
+   assert.equal(calls.length, 2, `HTTP ${code} confirmed partial-success must block duplicate submit`);
+   assert.equal(statusC.dataset.state, 'partial-success', 'Duplicate submit must NOT overwrite partial-success state');
+   assert.equal(statusC.innerHTML, savedNoticeHtml, 'Duplicate submit must NOT clobber attachment notice HTML');
  }
 
  // Test 4 (B01 CG fix): Attachment 403 -> JSON fallback 500 -> MUST report final 500 error (NOT stale 403) AND preserve inputs/file (reset NOT called)
