@@ -644,22 +644,24 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     actions.append(whatsapp, inquiry);
     document.body.appendChild(actions);
 
-    // A tablet may have a trackpad, so portrait layout cannot rely on the primary pointer.
-    const tablet = window.matchMedia('(min-width: 621px) and (max-width: 1199px) and (orientation: portrait), (min-width: 621px) and (any-pointer: coarse)');
+    // Match the compact header in both orientations, including when a trackpad is connected.
+    const tablet = window.matchMedia('(min-width: 621px) and (max-width: 1199px), (min-width: 621px) and (any-pointer: coarse)');
 
     const mobile = window.matchMedia('(max-width: 620px), (pointer: coarse)');
+    let isTablet;
     let threshold;
     let visible;
     const syncMobileActions = () => {
       const show = window.scrollY >= threshold;
       if (show === visible) return;
       visible = show;
-      actions.hidden = tablet.matches && !show;
+      actions.hidden = isTablet && !show;
       document.body.classList.toggle('vf-mobile-actions-visible', show);
     };
     const updateLayout = () => {
-      actions.classList.toggle('vf-tablet-actions', tablet.matches);
-      threshold = tablet.matches ? window.innerHeight
+      isTablet = tablet.matches || (window.innerWidth >= 621 && navigator.maxTouchPoints > 1);
+      actions.classList.toggle('vf-tablet-actions', isTablet);
+      threshold = isTablet ? window.innerHeight
         : mobile.matches ? Math.max(240, Math.round(window.innerHeight * 0.9)) : Infinity;
       visible = undefined;
       syncMobileActions();

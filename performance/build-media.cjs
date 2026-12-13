@@ -77,10 +77,21 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
   if (mode === 'static') {
     const files = await walk(root, (file) => !path.relative(root, file).split(path.sep).some((part) => part.startsWith('.') || ['docs', 'scripts', 'performance', 'src'].includes(part)) && !/package(?:-lock)?\.json$|vercel\.json$/.test(file));
     const imageInfo = Object.fromEntries(images.map((image) => [image.src, image]));
+    // Refresh the shared controls and both styles together, including JS-loaded styles.
+    const digest = crypto.createHash('sha256');
+    for (const asset of ['assets/main.js', 'assets/global-ui.css', 'assets/css/conversion-funnel.css']) {
+      digest.update(await fs.readFile(path.join(root, asset)));
+    }
+    const uiVersion = digest.digest('hex').slice(0, 12);
+    const versionUI = source => source.replace(
+      /(\b(?:src|href)\s*=\s*["']\/assets\/(?:main\.js|global-ui\.css|css\/conversion-funnel\.css))(?:\?v=[\w.-]+)?(?=["'])/g,
+      '$1?v=' + uiVersion
+    );
     for (const file of files) {
       const target = path.join(outputRoot, path.relative(root, file)); await fs.mkdir(path.dirname(target), { recursive: true });
       if (/\.html$/i.test(file)) {
         let { html } = optimizeHtml(await fs.readFile(file, 'utf8'), index, imageInfo);
+        html = versionUI(html);
         if (file === path.join(root, 'index.html')) {
           // Deliver the small showroom cover with the document on narrow screens.
           const cover = await fs.readFile(path.join(root, 'assets/images/hero/visfurn-home-hero-showroom-640.avif'));
@@ -106,6 +117,9 @@ ${firstSource}`);
         }
         await fs.writeFile(target, html);
         htmlPages++;
+      }
+      else if (file === path.join(root, 'assets', 'main.js')) {
+        await fs.writeFile(target, versionUI(await fs.readFile(file, 'utf8')));
       }
       else await fs.copyFile(file, target);
     }
