@@ -1,0 +1,341 @@
+/* Product and project illustrations are evidence, not full-bleed backdrops.
+   Let intrinsic proportions set the height; keep captions out of the image box. */
+figure.case-hero-image,
+figure.article-hero-image,
+figure.editorial-inline-media,
+figure.editorial-media,
+.editorial-detail figure.editorial-hero-media,
+.ar-wpc-page figure.ar-media-figure,
+figure.ld-hero-media,
+figure.ld-figure,
+figure.vf-guide-detail-image {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  max-height: none;
+  align-self: start;
+  aspect-ratio: auto;
+}
+figure.case-hero-image,
+figure.article-hero-image,
+figure.editorial-inline-media {
+  margin-inline: auto;
+}
+/* A single inline figure (possibly without a caption) is not a two-card grid. */
+figure.editorial-inline-media {
+  display: block;
+}
+figure.editorial-media picture,
+.editorial-detail figure.editorial-hero-media picture,
+figure.editorial-inline-media picture,
+.ar-wpc-page figure.ar-media-figure picture {
+  display: block;
+  position: static;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+}
+figure.case-hero-image img,
+figure.article-hero-image img,
+figure.editorial-inline-media img,
+figure.editorial-media img,
+.editorial-detail figure.editorial-hero-media img,
+.ar-wpc-page figure.ar-media-figure img,
+figure.ld-hero-media img,
+figure.ld-figure img,
+figure.ld-figure.ld-catalog-photo img,
+figure.vf-guide-detail-image img,
+figure.pvc-detail-card img,
+.landing-es-latam .ship-figure img,
+.landing-es-latam .hero-figure img,
+.kuwait .hero-grid figure img,
+.page-wrap > img.hero-img,
+.tech-box img.detail-img {
+  display: block;
+  position: static;
+  width: auto !important;
+  max-width: 100%;
+  height: auto !important;
+  max-height: 38rem;
+  margin-inline: auto;
+  aspect-ratio: auto !important;
+  object-fit: contain !important;
+}
+.landing-es-latam .hero-figure,
+figure.ld-hero-media {
+  aspect-ratio: auto;
+  align-self: center;
+}
+.landing-es-latam .line img {
+  object-fit: contain;
+}
+@media (max-width: 1080px) {
+  .landing-es-latam .line img { width: 96px; height: 96px; }
+  .landing-es-latam .line { grid-template-columns: 96px repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .landing-es-latam .line { grid-template-columns: 96px repeat(2, minmax(0, 1fr)); }
+}
+.ar-wpc-page figure.ar-media-figure[style*="aspect-ratio"] {
+  /* Older Arabic WPC pages set a 16:7 crop on the entire figure inline. */
+  aspect-ratio: auto !important;
+}
+
+/* Keep older independent page footers from stretching the 4:3 door logo. */
+.vf-product-detail footer img[src*="visfurn-logo-door"],
+.landing-es-latam footer img[src*="visfurn-logo-door"],
+.landing-es-latam .lp-header img[src*="visfurn-logo-door"] {
+  width: auto;
+  max-width: 100%;
+  height: 4rem;
+  object-fit: contain;
+}
+.hub-footer > .vf-footer-whatsapp {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0;
+}
+.hub-footer .vf-footer-whatsapp > a {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Align comparison links and descriptions even when headings wrap differently. */
+@media (min-width: 761px) {
+  .home-page .vf-core-card, .home-page .vf-core-copy {
+    display: flex;
+    flex-direction: column;
+  }
+  .home-page .vf-core-copy { flex: 1; }
+  .home-page .vf-core-copy > a { margin-top: auto; }
+  @supports (grid-template-rows: subgrid) {
+    .home-page .vf-core-card, .home-page .vf-core-copy {
+      display: grid;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .home-page .vf-core-card { grid-row: span 7; }
+    .home-page .vf-core-copy { grid-row: span 6; }
+    .home-page .vf-core-copy > a { justify-self: start; }
+    .home-page .solution-grid {
+      grid-auto-rows: minmax(154px, auto) minmax(124px, auto);
+    }
+    .home-page .solution-grid article {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .home-page .solution-grid article > span { align-self: end; }
+  }
+}
+
+/* Supplied catalogue photos illustrate a feature of the range, not a particular SKU. */
+body.category-page .category-hero.vf-range-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: center;
+  min-height: 0;
+  background: #253f33;
+}
+body.category-page .category-hero.vf-range-banner::after { content: none; }
+body.category-page .vf-range-banner > picture {
+  position: static;
+  order: 2;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-width: 0;
+  background: white;
+}
+body.category-page .vf-range-banner > picture img {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: contain;
+}
+body.category-page .vf-range-banner .category-hero-content { min-width: 0; }
+body.category-page .vf-range-banner .category-hero-content h1 {
+  font-size: clamp(32px, 4vw, 58px);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 780px) {
+  body.category-page .category-hero.vf-range-banner { grid-template-columns: minmax(0, 1fr); }
+  body.category-page .vf-range-banner > picture img { max-height: 320px; }
+}
+.vf-unified-category .vf-range-note,
+.vf-unified-category .vf-rfq-reference figcaption {
+  display: block;
+  margin: 0;
+  padding: .75rem 1rem;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #42594b;
+  background: #f2f4ed;
+  overflow-wrap: anywhere;
+}
+.vf-unified-category .vf-range-note strong,
+.vf-unified-category .vf-rfq-reference figcaption strong {
+  display: block;
+  color: #2b4737;
+}
+.vf-unified-category .vf-category-card .vf-range-note { min-height: calc(4.35em + 1.5rem); }
+.vf-unified-category .vf-category-products .vf-category-card .card-media { flex: none; }
+.vf-unified-category .vf-rfq-reference {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dce1d8;
+  border-radius: 12px;
+  background: #f4f4f0;
+}
+.vf-unified-category .vf-rfq-reference picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.vf-unified-category .vf-rfq-reference picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: none;
+}
+.vf-unified-category .vf-rfq-reference figcaption { flex: 1; }
+.vf-unified-category .vf-category-products > .vf-category-card:only-child {
+  grid-column: 1 / -1;
+}
+@media (min-width: 740px) {
+  .vf-unified-category .vf-category-products > .vf-category-card:only-child {
+    display: grid !important;
+    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .vf-unified-category .vf-category-products > .vf-category-card:only-child .card-body {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+@media (min-width: 1101px) {
+  body.category-page.vf-unified-category .vf-category-products.vf-range-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Catalogue comparisons are independent of SKU artwork and purchase options. */
+.vf-spec-card-panel .vf-range { display:grid; gap:10px; min-width:0; border-block-start:1px solid #dedbd1; padding-block-start:12px; }
+.vf-spec-card-panel .vf-range > p { margin:0; font:inherit; font-size:13px; line-height:1.45; color:#44594e; }
+.vf-spec-card-panel .vf-range > p strong { font-weight:700; color:#25392f; }
+.vf-spec-card-panel .vf-range-images { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; }
+.vf-spec-card-panel .vf-range-images > a { display:grid; gap:6px; min-width:0; font:inherit; font-weight:600; color:#284c3b; font-size:13px; line-height:1.4; text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
+.vf-spec-card-panel .vf-range-images > a:only-child { grid-column:1/-1; }
+.vf-spec-card-panel .vf-range-images > a:focus-visible { outline:2px solid #315442; outline-offset:4px; }
+.vf-spec-card-panel .vf-range-images img { position:static; display:block; width:100%; height:auto; aspect-ratio:4/5; max-height:320px; object-fit:contain; object-position:center; background:#f0efe8; border-radius:6px; }
+.vf-spec-card-panel .vf-range-images > a:only-child img { aspect-ratio:4/3; }
+.vf-spec-card-panel .vf-range-images > [hidden], .vf-spec-card-panel .vf-range [hidden], .vf-spec-card-panel .vf-range[hidden] { display:none; }
+main .vf-detail-step { padding-block:18px; border-top:1px solid #d7ded8; max-width:74ch; }
+main .vf-detail-step > div > :first-child { margin-top:0; }
+main .vf-detail-step > div > :last-child { margin-bottom:0; }
+main ul.vf-detail-checks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:20px; padding:0; margin:20px 0 0; list-style:none; }
+main ul.vf-detail-checks > li { min-width:0; display:grid; align-content:start; gap:6px; padding:14px 0; margin:0; border-top:1px solid #d4d9ce; line-height:1.55; overflow-wrap:anywhere; }
+main ul.vf-detail-checks > li strong { color:#25392f; }
+main ul.vf-detail-checks > li span { color:#46564c; }
+@media (max-width:420px) {
+ .vf-spec-card-panel .vf-range-images { gap:8px; }
+ .vf-spec-card-panel .vf-range-images > a { font-size:12px; }
+}
+
+/* Remove failed image tracks without disabling the rest of a card or form. */
+html body [data-vf-unavailable],
+.vf-unified-category .vf-category-card .card-media[data-vf-unavailable],
+.vf-unified-category .vf-category-products .vf-category-card[data-vf-unavailable] { display: none !important; }
+html body .vf-no-media { grid-template-columns: minmax(0, 1fr) !important; }
+html body .vf-no-media > .card-body { grid-area: auto !important; }
+html body .vf-hero-text { background: #253f33; }
+.vf-unified-category .related-section .product-grid-main:has(> .vf-rfq-reference) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+body.category-page .related-section .product-card-v2.vf-rfq-reference > picture {
+  flex: none;
+  height: auto;
+  max-height: 25rem;
+  background-color: #fff;
+}
+body.category-page .related-section .product-card-v2.vf-rfq-reference > picture > img,
+.product-detail .product-visual.product-visual-link img, .landing-es-latam .line img {
+  object-fit: contain;
+  object-position: center;
+}
+
+body.category-page .related-section .product-card-v2.vf-rfq-reference > picture > img {
+  height: 100%;
+  max-height: 25rem;
+  width: 100%;
+}
+.vf-products-index .product-detail .product-visual-link > img {
+  aspect-ratio: 4 / 3;
+  max-height: 32rem;
+}
+.vf-spec-card-panel .vf-range-images > a:only-child img {
+  width: min(100%, 20rem);
+  margin-inline: auto;
+  aspect-ratio: 1;
+}
+
+/* A shared landing-page rule assigned the FAQ links to a phantom column. */
+.faq-page .faq-topic-list > .faq-links { grid-column: 1 / -1; }
+.faq-page .faq-topic-list,
+.faq-page .faq-topic .faq-list { grid-template-columns: minmax(0, 1fr); }
+.faq-page .faq-hub { overflow-wrap: anywhere; }
+@media (max-width: 980px) {
+  .faq-page .faq-hub { grid-template-columns: minmax(0, 1fr); }
+}
+/* Show every WPC section label without a horizontal swipe. */
+@media (max-width: 760px) {
+  body.wpc-pdp.vf-product-detail .wpc-page-width.wpc-tabs {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+  .wpc-pdp .wpc-tabs .wpc-tab {
+    flex: 1 0 auto;
+    min-height: 44px;
+    padding: 10px 4px;
+  }
+}
+
+/* Keep focus targets and the last line of the footer clear of floating controls. */
+html { scroll-padding-block-end: calc(84px + env(safe-area-inset-bottom, 0px)); }
+body.vf-mobile-actions-visible:not(.nav-open) {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+body.nav-open .vf-floating-actions > a {
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 1199px), (any-pointer: coarse) {
+  body.vf-mobile-actions-visible:not(.nav-open) .vf-floating-actions::before {
+    content: "";
+    position: fixed;
+    z-index: -1;
+    inset-inline: 0;
+    bottom: 0;
+    height: calc(54px + max(12px, env(safe-area-inset-bottom, 0px)));
+    background: #fafbf8;
+    border-top: 1px solid #dde4de;
+    pointer-events: none;
+  }
+  body.vf-mobile-actions-visible .vf-floating-actions:not(.vf-tablet-actions)::before { z-index: 899; }
+  body.vf-mobile-actions-visible .vf-floating-actions > a { box-shadow: none; }
+  body.vf-mobile-actions-visible :is(input, textarea, select, summary, button):focus { scroll-margin-block: 1rem; }
+}
+@media (min-width: 1200px) {
+  .vf-floating-actions:not(.vf-tablet-actions) > .vf-inquiry-float { bottom: 16px; right: 16px; }
+}
