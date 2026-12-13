@@ -77,7 +77,7 @@
 
 /* 3. Prevent floating WhatsApp pill from overlapping primary hero CTA buttons on desktop */
 @media (min-width: 621px) {
-  .vf-whatsapp-float {
+  .vf-floating-actions:not(.vf-tablet-actions) > .vf-whatsapp-float {
     bottom: 16px !important;
     left: 16px !important;
     padding: 9px 14px !important;

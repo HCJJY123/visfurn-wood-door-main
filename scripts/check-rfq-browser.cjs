@@ -69,6 +69,46 @@ function startDistServer() {
   const report = { checks: [] };
 
   try {
+    // Tablets can switch from touch to a fine pointer without changing viewport size.
+    for (const hasTouch of [true, false]) {
+      const ctx = await browser.newContext({ hasTouch, viewport: {width:1180, height:764}, reducedMotion:'reduce' });
+      await ctx.route('**/*', route => route.request().url().startsWith(base + '/') &&
+        route.request().method() === 'GET' ? route.continue() : route.abort());
+      const page = await ctx.newPage();
+      await page.goto(base + '/');
+      const scriptURL = await page.locator('script[src*="/assets/main.js"]').getAttribute('src');
+      const version = new URL(scriptURL, base).searchParams.get('v');
+      assert.match(version, /^[a-f0-9]{12}$/);
+      await page.waitForSelector('link[href*="/assets/css/conversion-funnel.css?v=' + version + '"]', { state:'attached' });
+      const row = page.locator('.vf-floating-actions');
+      const buttons = row.locator('a');
+      assert.equal(await buttons.count(), 2);
+      for (const [width, height] of [[1180,764], [820,1180], [1024,710], ...(hasTouch ? [[1366,1024]] : [])]) {
+        await page.setViewportSize({ width, height });
+        for (const y of [0, height - 1, height, 0]) {
+          await page.evaluate(top => new Promise(done => {
+            window.scrollTo({ top, behavior: 'instant' });
+            requestAnimationFrame(() => requestAnimationFrame(() => done()));
+          }), y);
+          const [wa, quote] = await Promise.all([buttons.first().boundingBox(), buttons.last().boundingBox()]);
+          if (y < height) {
+            assert.deepEqual([wa, quote], [null, null], 'Tablet contacts visible before second viewport');
+          } else {
+            assert.ok(wa && quote);
+            assert.equal(wa.y, quote.y);
+            assert.equal(wa.width, quote.width);
+            assert.equal(wa.height, quote.height);
+            assert.equal(wa.height, 44);
+            assert.equal(wa.x, width - quote.x - quote.width);
+            assert.ok(wa.x + wa.width < quote.x && quote.y + quote.height <= height);
+          }
+        }
+      }
+      report.checks.push({test:'tablet_actions_' + (hasTouch ? 'touch' : 'fine'), status:'PASS'});
+      await ctx.close();
+    }
+
+
     // 1A. Desktop /contact: B04 real Wuji photos, prefill, B01 403->500 final error & input preservation, then B01 403->200 persistent notice
     {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
