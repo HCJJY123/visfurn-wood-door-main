@@ -98,8 +98,25 @@ const setupHomeHeroCarousel = () => {
   let suppressSlideClick = false;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const skipBroken = (slide) => slide.hasAttribute('data-vf-unavailable');
+  slides.forEach((slide, i) => slide.addEventListener('vf:slide-error', () => {
+    const usable = slides.filter(s => !skipBroken(s));
+    dots.forEach((dot, j) => {
+      if (usable.length < 2 || skipBroken(slides[j])) dot.setAttribute('data-vf-unavailable', '');
+    });
+    if (!usable.length) {
+      const band = carousel.closest('.contact-gallery-band');
+      if (band) band.setAttribute('data-vf-unavailable', '');
+      else carousel.classList.add('vf-hero-text');
+      return;
+    }
+    if (i === activeIndex) activateSlide(i + 1);
+  }));
   const activateSlide = (nextIndex) => {
-    activeIndex = (nextIndex + slides.length) % slides.length;
+    let candidate = (nextIndex + slides.length) % slides.length;
+    if (slides.every(skipBroken)) return;
+    while (skipBroken(slides[candidate])) candidate = (candidate + 1) % slides.length;
+    activeIndex = candidate;
     slides.forEach((slide, index) => {
       const isActive = index === activeIndex;
       slide.classList.toggle('is-active', isActive);
@@ -674,30 +691,6 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     mobile.addEventListener('change', updateLayout);
   };
 
-  const setupImageFallbacks = () => {
-    document.querySelectorAll('img').forEach((image) => {
-      image.addEventListener('error', () => {
-        if (image.dataset.vfFallbackTried === 'true') return;
-        image.dataset.vfFallbackTried = 'true';
-        const current = new URL(image.currentSrc || image.src, document.baseURI).href;
-        const candidates = [];
-        const picture = image.closest('picture');
-        picture?.querySelectorAll('source[srcset]').forEach((source) => {
-          source.getAttribute('srcset').split(',').forEach((candidate) => {
-            const url = candidate.trim().split(/\s+/)[0];
-            if (url) candidates.push(url);
-          });
-        });
-        const base = image.getAttribute('src');
-        if (base) candidates.push(base);
-        const fallback = candidates.find((url) => new URL(url, document.baseURI).href !== current && /\.(?:avif|webp|jpe?g|png)(?:\?|$)/i.test(url));
-        if (!fallback) return;
-        image.removeAttribute('srcset');
-        image.src = fallback;
-      }, { passive: true });
-    });
-  };
-
   const setupPageAnchors = () => {
     if (document.querySelector('[data-vf-page-anchors]')) return;
     const anchors = document.createElement('nav');
@@ -1069,7 +1062,6 @@ setupHeaderActions();
 setupNativeActionLabels();
 setupFloatingActions();
   setupPageAnchors();
-  setupImageFallbacks();
   setupImageZoom();
   applyLocale(currentLocale);
 })();

@@ -358,7 +358,7 @@ p { color: var(--muted); line-height: 1.7; }
 .solution-grid article:nth-child(1) { background-image: url('/assets/content-photos/articles/repeated-room-doors.webp'); }
 .solution-grid article:nth-child(2) { background-image: url('/assets/images/about/wuji/visfurn-wuji-door-designs-1440.webp'); }
 .solution-grid article:nth-child(3) { background-image: url('/assets/images/about/wuji/visfurn-wuji-finished-doors-1440.webp'); }
-.solution-grid article:nth-child(4) { background-image: url('/assets/images/home/categories/visfurn-hospital-door-corridor-640.webp'); }
+.solution-grid article:nth-child(4) { background-image: url('/assets/content-photos/verified/hospital-02.webp'); }
 .solution-grid article:nth-child(5) { background-image: url('/assets/images/about/wuji/visfurn-wuji-factory-floor-1440.webp'); }
 .solution-grid article:nth-child(6) { background-image: url('/assets/images/about/wuji/visfurn-wuji-packed-doors-1440.webp'); }
 .solution-grid span, .solution-grid h3 { position: relative; z-index: 1; }

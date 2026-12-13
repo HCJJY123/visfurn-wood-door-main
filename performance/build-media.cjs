@@ -79,7 +79,7 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
     const imageInfo = Object.fromEntries(images.map((image) => [image.src, image]));
     // Refresh the shared controls and both styles together, including JS-loaded styles.
     const digest = crypto.createHash('sha256');
-    for (const asset of ['assets/main.js', 'assets/global-ui.css', 'assets/css/conversion-funnel.css']) {
+    for (const asset of ['assets/main.js', 'assets/global-ui.css', 'assets/css/conversion-funnel.css', 'assets/door-media.css', 'assets/door-media.js']) {
       digest.update(await fs.readFile(path.join(root, asset)));
     }
     const uiVersion = digest.digest('hex').slice(0, 12);
@@ -115,6 +115,10 @@ ${firstSource}`);
             html = html.replaceAll(`href="${file}"`, `href="${versioned}"`);
           }
         }
+        // Keep the shared media rules last, including on standalone localized templates.
+        const mediaUI = '<link rel="stylesheet" href="/assets/door-media.css?v=' + uiVersion + '">' +
+          '<script defer src="/assets/door-media.js?v=' + uiVersion + '"></script>';
+        html = html.replace(/<\/head>/i, mediaUI + '</head>');
         await fs.writeFile(target, html);
         htmlPages++;
       }

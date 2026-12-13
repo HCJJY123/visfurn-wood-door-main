@@ -54,7 +54,7 @@
     }
     @media (prefers-reduced-motion: reduce) { .contact-hero-slide { transition: none; } }
   </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@context":"https://schema.org","@type":"Organization","@id":"https://www.visfurn.com/#organization","name":"VisFurn","legalName":"Tianjin Visfurn Furniture Co., Ltd.","brand":{"@type":"Brand","name":"VISFURN"},"url":"https://www.visfurn.com/","logo":"https://www.visfurn.com/assets/brand/visfurn-logo-door-v2-720.webp","description":"Tianjin Visfurn Furniture Co., Ltd. operates the VISFURN brand for B2B wooden, WPC, security and project door supply to international buyers.","knowsAbout":["Wooden doors","Interior doors","WPC doors","Steel security doors","Hotel doors","Hospital doors","School doors"]},{"@type":"BreadcrumbList","@id":"https://www.visfurn.com/contact#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.visfurn.com/"},{"@type":"ListItem","position":2,"name":"Contact Visfurn","item":"https://www.visfurn.com/contact"}]},{"@type":"ContactPage","@id":"https://www.visfurn.com/contact#contact","name":"Contact Visfurn for Wood Door Quotation","url":"https://www.visfurn.com/contact","about":{"@id":"https://www.visfurn.com/#organization"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@context":"https://schema.org","@type":"Organization","@id":"https://www.visfurn.com/#organization","name":"VisFurn","legalName":"Tianjin Visfurn Furniture Co., Ltd.","brand":{"@type":"Brand","name":"VISFURN"},"url":"https://www.visfurn.com/","logo":"https://www.visfurn.com/assets/brand/visfurn-logo-door-v2-360.webp","description":"Tianjin Visfurn Furniture Co., Ltd. operates the VISFURN brand for B2B wooden, WPC, security and project door supply to international buyers.","knowsAbout":["Wooden doors","Interior doors","WPC doors","Steel security doors","Hotel doors","Hospital doors","School doors"]},{"@type":"BreadcrumbList","@id":"https://www.visfurn.com/contact#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.visfurn.com/"},{"@type":"ListItem","position":2,"name":"Contact Visfurn","item":"https://www.visfurn.com/contact"}]},{"@type":"ContactPage","@id":"https://www.visfurn.com/contact#contact","name":"Contact Visfurn for Wood Door Quotation","url":"https://www.visfurn.com/contact","about":{"@id":"https://www.visfurn.com/#organization"}}]}</script>
 <link href="/assets/global-ui.css?v=20260816-floating-actions-aligned-v3" rel="stylesheet"/>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What should I send for a first quotation?","acceptedAnswer":{"@type":"Answer","text":"Send the door category, quantity, rough opening or leaf size, finished wall thickness, frame requirement, finish, hardware, destination and any drawings or schedule available."}},{"@type":"Question","name":"Can I send a drawing or door schedule?","acceptedAnswer":{"@type":"Answer","text":"Yes. A drawing, schedule or specification sheet can make quotation review more efficient. Include door marks, quantities, sizes, wall thickness, frame, finish, hardware and notes where available."}},{"@type":"Question","name":"How should I describe the destination?","acceptedAnswer":{"@type":"Answer","text":"Provide the destination country, destination port if known, project city when relevant and any defined trade-term requirement."}},{"@type":"Question","name":"Can I request a sample or mock-up?","acceptedAnswer":{"@type":"Answer","text":"Sample or mock-up availability depends on the door type, finish, customization and project requirements. State the required approval purpose in the inquiry."}},{"@type":"Question","name":"What happens if some specifications are missing?","acceptedAnswer":{"@type":"Answer","text":"Missing dimensions, wall thickness, frame or hardware information should be clarified before final quotation or production. The inquiry can still start with the information already available."}},{"@type":"Question","name":"How can I contact VISFURN directly?","acceptedAnswer":{"@type":"Answer","text":"For direct contact, email rose@visfurn.com. You can use the project inquiry form to send your requirements and available drawings."}}]}</script>
 <style id="rfq-progressive-layout">#quote-form .rfq-more-details{margin:24px 0;padding:18px 20px;border:1px solid #d5ddd8;border-radius:8px;background:#f7f9f6}#quote-form .rfq-more-details summary{font-weight:700;color:#293d32;cursor:pointer;line-height:1.6}#quote-form .rfq-more-details summary span{font-weight:400}#quote-form .rfq-more-details>p{margin:14px 0;color:#52665b}#quote-form .rfq-more-details[open] .contact-form-grid{margin-top:18px}@media(max-width:620px){#quote-form .rfq-more-details{padding:16px}} </style>
@@ -260,8 +260,25 @@
       let suppressClick = false;
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+      const skipBroken = (slide) => slide.hasAttribute('data-vf-unavailable');
+      slides.forEach((slide, i) => slide.addEventListener('vf:slide-error', () => {
+        const usable = slides.filter(s => !skipBroken(s));
+        dots.forEach((dot, j) => {
+          if (usable.length < 2 || skipBroken(slides[j])) dot.setAttribute('data-vf-unavailable', '');
+        });
+        if (!usable.length) {
+          const band = carousel.closest('.contact-gallery-band');
+          if (band) band.setAttribute('data-vf-unavailable', '');
+          else carousel.classList.add('vf-hero-text');
+          return;
+        }
+        if (i === activeIndex) setActive(i + 1);
+      }));
       const setActive = (nextIndex) => {
-        activeIndex = (nextIndex + slides.length) % slides.length;
+        let candidate = (nextIndex + slides.length) % slides.length;
+        if (slides.every(skipBroken)) return;
+        while (skipBroken(slides[candidate])) candidate = (candidate + 1) % slides.length;
+        activeIndex = candidate;
         slides.forEach((slide, index) => {
           const isActive = index === activeIndex;
           slide.classList.toggle('is-active', isActive);
