@@ -1,3 +1,4 @@
+const { photoSizes } = require('./density-size-hints.cjs');
 const { mediaUrl } = require('./media-policy.cjs');
 const escape = (value) => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 const attr = (tag, name) => (tag.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*["']([^"']*)["']`, 'i'))?.[1] || '').replaceAll('&amp;', '&');
@@ -12,6 +13,7 @@ function bestImage(paths, imageInfo) {
   return paths.filter((src) => imageInfo[src]).sort((a, b) => imageInfo[b].width - imageInfo[a].width)[0];
 }
 function optimizeHtml(html, index, imageInfo) {
+  html = photoSizes(html);
   let firstPhoto = null;
   let activePicture = null;
   function responsive(src, sizes) {
@@ -28,7 +30,12 @@ function optimizeHtml(html, index, imageInfo) {
     const optimized = best && responsive(best, sizes);
     if (optimized) {
       tag = setAttr(setAttr(setAttr(tag, 'src', optimized.src), 'srcset', optimized.srcset), 'sizes', sizes);
-      tag = setAttr(tag, 'data-full-src', attr(tag, 'data-full-src') || best);
+      const full = attr(tag, 'data-full-src') || best;
+      tag = setAttr(tag, 'data-full-src', full);
+      // A gallery must never reopen a previously cached low-resolution master.
+      if (imageInfo[full] && full.startsWith('/assets/content-photos/')) {
+        tag = setAttr(tag, 'data-zoom-src', full + '?v=' + imageInfo[full].hash);
+      }
     }
     if (best) {
       if (!attr(tag, 'width')) tag = setAttr(tag, 'width', imageInfo[best].width);

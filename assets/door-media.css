@@ -497,8 +497,8 @@ dialog.vf-photo-viewer[open] {
 dialog.vf-photo-viewer::backdrop {background:rgba(12,18,14,.82)}
 .vf-view-stage {min-height:0;display:grid;place-items:center;overflow:hidden}
 .vf-view-stage img {width:100%;height:100%;max-height:100%;min-height:0;object-fit:contain}
-.vf-view-stage.vf-view-detail {aspect-ratio:1.08;align-self:center;justify-self:center;max-width:100%;max-height:100%;width:min(100%,74vh)}
-.vf-view-stage.vf-view-detail img {object-fit:cover;object-position:2% 85%;transform-origin:2% 85%;transform:scale(2.12)}
+.vf-view-stage.vf-view-detail {aspect-ratio:1.08;align-self:center;justify-self:center;max-width:100%;max-height:100%;width:min(100%,74vh,570px)}
+.vf-view-stage.vf-view-detail img {object-fit:cover;object-position:2% 85%;transform-origin:2% 85%;transform:scale(1.54)}
 .vf-view-bar {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 14px}
 .vf-view-bar > span {color:#fff;text-align:center;font:500 15px/1.4 system-ui,sans-serif}
 .vf-view-bar .vf-view-count {font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.07em;padding:0 12px}
@@ -534,8 +534,6 @@ dialog.vf-photo-viewer::backdrop {background:rgba(12,18,14,.82)}
 .vf-edition .vf-kickplate {--pos:54% 71%;--crop:2.21}
 .vf-edition .vf-vision {--pos:44% 31%;--crop:1.26}
 .vf-edition .vf-green {--pos:64% 30%}
-.vf-edition .vf-steel-lock {--pos:16% 52%;--crop:1.4}
-.vf-edition .vf-steel-groove {--pos:45% 43%;--crop:1.14}
 .vf-edition:not([data-remaining]):has(> .vf-tile:nth-child(2):last-child) {
   grid-template-rows:minmax(0,1fr);
 }
@@ -569,7 +567,29 @@ body.category-page .vf-range-banner > .vf-edition {
 }
 body.category-page .vf-range-banner > .vf-edition[data-layout="health-store"] {--left:64%}
 body.category-page .vf-range-banner > .vf-edition[data-layout="interior-store"] {--left:66%}
-body.category-page .vf-range-banner > .vf-edition[data-layout="steel-store"] {--left:65%}
+/* Preserve each steel elevation, including the head and sill. */
+body.category-page .vf-range-banner > .vf-edition[data-layout="lineup-steel"]:not([data-remaining]) {
+  --shape:1.85;
+  grid-template-columns:1fr 1.72fr 1.04fr;
+  padding:3.4% 4%;
+  gap:3%;
+}
+@media (min-width:961px) {
+  body.category-page .category-hero.vf-range-banner:has([data-layout="lineup-steel"]) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  body.category-page .vf-range-banner:has([data-layout="lineup-steel"]) .category-hero-content {
+    padding:clamp(28px,3.2vw,50px);
+  }
+  body.category-page .vf-range-banner:has([data-layout="lineup-steel"]) h1 {
+    font-size:clamp(34px,3.45vw,54px);
+  }
+}
+@media (max-width:960px) {
+  body.category-page .category-hero.vf-range-banner:has([data-layout="lineup-steel"]) {
+    grid-template-columns:minmax(0,1fr);
+  }
+}
 body.category-page .vf-buyer-hero--wpc .vf-buyer-hero__visual {padding:0; background:#f1f2ec}
 .vf-buyer-hero__visual .vf-edition {flex:1 0 auto;--left:50%;--shape:1.25}
 body.category-page .vf-buyer-hero--wpc .vf-edition:not([data-remaining]) {
@@ -861,4 +881,17 @@ html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figu
   .article-content .tech-box:has(> .detail-img) > b {display:block; padding-left:20px}
   .article-content .tech-box:has(> .detail-img) > p {padding-left:20px}
   .article-content .tech-box > img.detail-img {height:auto!important; max-height:none}
+}
+
+/* Match the 1920 x 1080 poster to the inline video frame on retina displays. */
+.about-page .af-video-details .about-video-section video:not(:fullscreen) {
+  max-width:960px;
+  max-height:540px;
+  margin-inline:auto;
+}
+
+/* Keep portrait views within the height of a full-size door photograph. */
+@media (min-resolution: 3dppx) and (max-width: 540px) {
+  dialog.vf-photo-viewer[open] { max-height:798px; }
+  .vf-view-stage.vf-view-detail img { transform:scale(1.32); }
 }

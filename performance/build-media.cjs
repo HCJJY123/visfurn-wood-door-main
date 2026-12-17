@@ -2,6 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const sharp = require('sharp');
+const enhanceHero = require('./hero-density.cjs');
 const Beasties = require('beasties');
 const { WIDTHS, mediaKey } = require('./media-policy.cjs');
 const { optimizeHtml } = require('./static-html.cjs');
@@ -49,9 +50,10 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
       const sideways = metadata.orientation >= 5 && metadata.orientation <= 8;
       const width = sideways ? metadata.height : metadata.width, height = sideways ? metadata.width : metadata.height;
       if (!width || !height) return;
-      const hash = crypto.createHash('sha256').update(await fs.readFile(input)).digest('hex').slice(0, 12);
+      // Version the encoding and keep the source digest for provenance checks.
+      const hash = 'hd1-' + crypto.createHash('sha256').update(await fs.readFile(input)).digest('hex').slice(0, 12);
       const maxWidth = WIDTHS.find((n) => n >= width) || WIDTHS.at(-1);
-      const variants = stat.size >= minBytes && width >= 400 ? WIDTHS.filter((w) => w <= maxWidth) : [];
+      const variants = (stat.size >= minBytes || src.startsWith('/assets/content-photos/')) && width >= 400 ? WIDTHS.filter((w) => w <= maxWidth) : [];
       images.push({ src, input, width, height, hash, bytes: stat.size, key: mediaKey(src), maxWidth, variants });
     } catch (error) { if (error.code !== 'ENOENT') warnings.push({ src, error: error.message }); }
   });
@@ -68,9 +70,20 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
     for (const width of image.variants) {
       const name = `${image.key}-${image.hash}-${width}.webp`, cacheFile = path.join(cacheDir, name);
       try { await fs.access(cacheFile); }
-      catch { await sharp(image.input).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 82, alphaQuality: 100, effort: 4 }).toFile(cacheFile); }
+      catch {
+        if (width >= image.width && /\.webp$/i.test(image.src) && image.src.startsWith('/assets/content-photos/')) {
+          await fs.copyFile(image.input, cacheFile);
+        } else {
+          const catalogue = /\/(?:verified\/steel-|2026-12\/(?:collection-s0|steel-))/.test(image.src);
+          await sharp(image.input).rotate().resize({ width, withoutEnlargement: true })
+            .webp({ quality: catalogue ? 92 : 86, smartSubsample: true, alphaQuality: 100, effort: 4 }).toFile(cacheFile);
+        }
+      }
       const target = path.join(mediaDir, name);
-      await fs.copyFile(cacheFile, target); outputBytes += (await fs.stat(target)).size; generated++;
+      await fs.copyFile(cacheFile, target);
+      const { size } = await fs.stat(target);
+      outputBytes += size;
+      generated++;
     }
   });
   let htmlPages = 0;
@@ -93,14 +106,7 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
         let { html } = optimizeHtml(await fs.readFile(file, 'utf8'), index, imageInfo);
         html = versionUI(html);
         if (file === path.join(root, 'index.html')) {
-          // Deliver the small showroom cover with the document on narrow screens.
-          const cover = await fs.readFile(path.join(root, 'assets/images/hero/visfurn-home-hero-showroom-640.avif'));
-          const firstSource = '<source sizes="100vw" srcset="/assets/images/hero/visfurn-home-hero-showroom-640.avif';
-          if (html.includes(firstSource)) {
-            html = html.replace(firstSource, `<source media="(max-width: 620px)" type="image/avif" srcset="data:image/avif;base64,${cover.toString('base64')}">
-${firstSource}`);
-            html = html.replace(/<link rel="preload" as="image" href="\/assets\/images\/hero\/visfurn-home-hero-showroom-/, '<link rel="preload" as="image" media="(min-width: 621px)" href="/assets/images/hero/visfurn-home-hero-showroom-');
-          }
+          html = await enhanceHero(html, sourceRoot, outputRoot);
           // Navigation and language controls are added after the first paint.
           // Keep their responsive styles in the original cascade from the start.
           const inliner = new Beasties({ path: root, inlineThreshold: 180000, preload: 'media', noscriptFallback: true, fonts: false, reduceInlineStyles: false, pruneSource: false, logLevel: 'warn' });

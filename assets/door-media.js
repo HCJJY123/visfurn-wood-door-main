@@ -120,7 +120,7 @@
     stage.classList.toggle('vf-view-detail', detail);
     frame.removeAttribute('data-vf-unavailable');
     frame.alt = detail ? 'Dark lever and gold-coloured line on the showroom door' : image.alt;
-    frame.src = item.href;
+    frame.src = image.dataset.zoomSrc || item.href;
   }
   frame.addEventListener('error', () => {
     if (viewer.open) title.textContent = 'Image unavailable. Try another view.';

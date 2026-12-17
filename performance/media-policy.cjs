@@ -1,5 +1,5 @@
 // Keep this module browser-safe: the build and Next image loader share the URLs.
-const WIDTHS = [480, 768, 1200, 1600, 1920];
+const WIDTHS = [192, 320, 480, 768, 960, 1200, 1600, 1920, 2240, 2688, 3072];
 function mediaKey(src) {
   let hash = 2166136261;
   for (let i = 0; i < src.length; i++) hash = Math.imul(hash ^ src.charCodeAt(i), 16777619);
