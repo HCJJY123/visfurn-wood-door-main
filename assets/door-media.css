@@ -517,3 +517,330 @@ dialog.vf-photo-viewer::backdrop {background:rgba(12,18,14,.82)}
 .vf-mosaic .vf-focus-levers {--pos:61% 53%;--crop:1.18}
 .vf-mosaic .vf-focus-cutaway {--pos:45% 47%;--crop:1.25}
 .vf-mosaic .vf-focus-options {--crop:1.1}
+
+/* Product collections: retain a complete elevation beside its material,
+   hardware or profile. Detail crops use the original photographs. */
+.vf-mosaic.vf-edition .vf-tile img {
+  object-fit:var(--fit,cover) !important; object-position:var(--pos,50% 50%) !important;
+  padding:0; aspect-ratio:auto; max-width:none; margin:0;
+}
+.vf-edition .vf-moulding {--pos:50% 20%}
+.vf-edition .vf-joint {--pos:50% 52%}
+.vf-edition .vf-hardware {--pos:36% 44%}
+.vf-edition .vf-lever {--pos:74% 48%;--crop:1.32}
+.vf-edition .vf-woodwork {--pos:66% 47%;--crop:1.68}
+.vf-edition .vf-sidelight {--pos:83% 39%;--crop:1.54}
+.vf-edition .vf-window {--pos:50% 34%;--crop:2.07}
+.vf-edition .vf-kickplate {--pos:54% 71%;--crop:2.21}
+.vf-edition .vf-vision {--pos:44% 31%;--crop:1.26}
+.vf-edition .vf-green {--pos:64% 30%}
+.vf-edition .vf-steel-lock {--pos:16% 52%;--crop:1.4}
+.vf-edition .vf-steel-groove {--pos:45% 43%;--crop:1.14}
+.vf-edition:not([data-remaining]):has(> .vf-tile:nth-child(2):last-child) {
+  grid-template-rows:minmax(0,1fr);
+}
+.vf-edition:not([data-remaining]):has(> .vf-tile:nth-child(2):last-child) > .vf-tile {grid-row:auto}
+.vf-core-media .vf-edition {--left:56%;--shape:4/3}
+.vf-core-media .vf-edition[data-layout="oak"] {--left:62%}
+.vf-core-media .vf-edition[data-layout="arch"] {--top:1.45fr}
+.home-page .home-category-grid .category-card-media {
+  aspect-ratio:auto; background:none; display:block; padding:0;
+}
+.home-category-grid .vf-edition {--shape:1.28;--left:59%;gap:2px}
+.home-category-grid .vf-edition:is([data-layout="residential"],[data-layout="swing"],[data-layout="entry"]) {--left:74%}
+.home-category-grid .vf-edition[data-layout="arched"] {--left:50%}
+.home-category-grid .vf-edition[data-layout="hotel"] {--left:47%}
+.home-category-grid .vf-edition[data-layout="passage"] {--left:56%}
+.home-category-grid .vf-edition[data-layout="surface"] {--left:64%}
+.home-category-grid .vf-edition[data-layout="lineup"] {padding:3% 2%;gap:2%}
+.home-page .about-showcase .showcase-image {position:relative}
+.home-page .about-showcase .showcase-image > img {
+  position:absolute; inset:0; padding:0; object-fit:cover; object-position:48% center;
+}
+.vf-products-index .vf-edition {--shape:1.52;--left:62%}
+.vf-products-index .vf-edition:is([data-layout="campus"],[data-layout="wood-pair"]) {--left:50%}
+.vf-products-index .vf-edition[data-layout="hospital-pair"] {--left:54%}
+.vf-products-index .vf-edition[data-layout="suite"] {--left:46%;--shape:1.31}
+.vf-edition[data-layout="suite"] .vf-macro {--pos:2% 85%;--crop:2.12}
+.vf-products-index .vf-edition[data-layout="lineup-pair"] {--shape:1.86}
+body.category-page .vf-range-banner .category-hero-content {padding:clamp(36px,4.1vw,64px)}
+body.category-page .vf-range-banner > .vf-edition {
+  order:2; align-self:stretch; --shape:1.28;
+}
+body.category-page .vf-range-banner > .vf-edition[data-layout="health-store"] {--left:64%}
+body.category-page .vf-range-banner > .vf-edition[data-layout="interior-store"] {--left:66%}
+body.category-page .vf-range-banner > .vf-edition[data-layout="steel-store"] {--left:65%}
+body.category-page .vf-buyer-hero--wpc .vf-buyer-hero__visual {padding:0; background:#f1f2ec}
+.vf-buyer-hero__visual .vf-edition {flex:1 0 auto;--left:50%;--shape:1.25}
+body.category-page .vf-buyer-hero--wpc .vf-edition:not([data-remaining]) {
+  grid-template-rows:minmax(0,1.95fr) minmax(0,1fr);
+}
+body.category-page .vf-buyer-hero--wpc .vf-edition > .vf-tile {grid-row:auto}
+@media(max-width:1020px) {
+  body.category-page .vf-buyer-hero--wpc {grid-template-columns:1fr}
+}
+.vf-buyer-hero--wpc .vf-buyer-hero__visual figcaption {margin:0; padding:12px 18px}
+@media(min-width:841px) and (max-width:1199px) {
+  body.category-page .category-hero.vf-range-banner {grid-template-columns:1fr 1fr}
+  body.category-page .vf-range-banner .category-hero-content {padding:36px}
+  body.category-page .vf-range-banner .category-hero-content h1 {font-size:clamp(36px,4vw,52px)}
+}
+@media(max-width:840px) {
+  body.category-page .category-hero.vf-range-banner {grid-template-columns:minmax(0,1fr)}
+  body.category-page .vf-range-banner .category-hero-content {padding:clamp(24px,5vw,42px)}
+}
+body.category-page.vf-unified-category .vf-category-card .card-media:has(> picture:only-child) {
+  aspect-ratio:1 !important; background:white;
+}
+body.category-page.vf-unified-category .vf-category-card .card-media > picture:only-child img {
+  width:100%; height:100%; object-fit:cover;
+}
+/* Match contact photography to the native framing of the factory views. */
+.contact-gallery-band .contact-hero-carousel__slides {aspect-ratio:1.56;max-height:72vh}
+.contact-gallery-band .contact-hero-slide {padding:0}
+.contact-gallery-band .contact-hero-slide img {object-fit:cover}
+.contact-gallery-band .contact-hero-slide:nth-child(2) img {object-position:50% 42%}
+@media(max-width:700px) {
+  .contact-gallery-band .contact-hero-carousel__slides {aspect-ratio:4/3;max-height:none}
+}
+
+.vf-edition .vf-panel-lock {--pos:43% 55%;--crop:2.72}
+.vf-edition .vf-finishing {--pos:49% 63%;--crop:1.45}
+.vf-edition .vf-focus-profile {--pos:48% 12%}
+.home-category-grid .vf-edition .vf-lever {--pos:64% 49%;--crop:1.5}
+body.category-page .vf-range-banner .vf-edition[data-layout="interior-store"] {--left:65%}
+body.category-page .related-section .product-grid-main.vf-steel-references {
+  grid-template-columns:1fr 2.24fr 1.04fr;
+}
+body.category-page .related-section .vf-steel-references .vf-rfq-reference > picture,
+body.category-page .related-section .vf-steel-references .vf-rfq-reference > picture > img {
+  height:auto; aspect-ratio:auto; max-height:none; width:100%;
+}
+@media(max-width:760px) {
+  body.category-page .related-section .product-grid-main.vf-steel-references {grid-template-columns:1fr}
+  body.category-page .related-section .vf-steel-references .vf-rfq-reference {
+    display:grid; grid-template-columns:36% minmax(0,1fr); align-items:center;
+  }
+  body.category-page .related-section .vf-steel-references .vf-rfq-reference:nth-child(2) {grid-template-columns:54% minmax(0,1fr)}
+  body.category-page .related-section .vf-steel-references figcaption {padding:14px}
+}
+.vf-photo-card[data-series="fire-security-doors"] .vf-mosaic[data-layout="lineup"] {--shape:1.51}
+.vf-spec-card-panel .vf-mosaic[data-layout="corridor"] {--top:.6fr}
+
+/* Steel catalogue. Compare one elevation with four selectable views in a
+   two-row contact sheet. Keep the original reveal, sill and both jambs. */
+.hero > .gallery:has(#product-image) {
+  --leaf:.48fr;
+  display:grid;
+  grid-template-columns:minmax(0,var(--leaf)) minmax(0,.552fr);
+  column-gap:3%; align-items:center;
+}
+.hero > .gallery:has(#product-image):has(.thumb:nth-child(2)[aria-pressed="true"]) {--leaf:.796fr}
+.hero > .gallery:has(#product-image) .stage {
+  aspect-ratio:auto; background:#fff; border-radius:0; max-height:none;
+}
+.hero > .gallery .stage > #product-image {
+  width:100%; height:auto; aspect-ratio:auto; object-fit:contain;
+}
+.hero > .gallery:has(#product-image) .thumbs {
+  display:grid; margin-top:0;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  grid-template-rows:3fr 4fr;
+  gap:2% 1%; aspect-ratio:.552;
+}
+.hero > .gallery:has(#product-image) .thumb {
+  min-width:0; min-height:0; height:100%; grid-column:span 4;
+  aspect-ratio:auto; padding:3%; background:#fff; border:1px solid #deded7;
+}
+.hero > .gallery:has(#product-image) .thumb:first-child {grid-column:span 3}
+.hero > .gallery:has(#product-image) .thumb:nth-child(2) {grid-column:span 5}
+.hero > .gallery:has(#product-image) .thumb[aria-pressed="true"] {border-color:#2c4936; box-shadow:inset 0 0 0 1px #2c4936}
+.hero > .gallery:has(#product-image) :is(.caption,.note) {grid-column:1/-1}
+.hero > .gallery:has(#product-image) .caption {margin:14px 0 0; font-size:14px; color:#28382f}
+#details.section:has(.detail-media) {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:0 2.4%;
+}
+#details.section:has(.detail-media) > :is(.eyebrow,h2) {grid-column:1/-1}
+#details.section:has(.detail-media) .split {
+  grid-template-columns:minmax(0,1fr);
+  gap:18px; align-self:start; align-items:start; align-content:start; margin-top:12px;
+  padding-top:18px; border-top:1px solid #dce0da;
+}
+#details.section .split figure:has(.detail-media) {
+  display:grid; grid-template-columns:43% 1fr;
+  gap:6%; align-items:center;
+}
+#details.section .split img.detail-media {
+  display:block; width:100%; height:auto; aspect-ratio:.481;
+  border-radius:0; object-fit:contain;
+}
+#details.section .split img.detail-media + .caption {
+  font-size:14px; color:#405448; line-height:1.55;
+}
+#details.section:has(.detail-media) .split p:last-child {font-size:15px}
+@media (min-width:631px) and (max-width:960px) {
+  #details.section .split figure:has(.detail-media) {grid-template-columns:1fr; gap:12px}
+}
+@media (max-width:630px) {
+  #details.section:has(.detail-media) {grid-template-columns:1fr}
+}
+@media (min-width:1080px), (min-width:354px) and (max-width:630px) {
+  #details.section:has(.detail-media) .split {
+    grid-template-columns:43% minmax(0,1fr); column-gap:6%; row-gap:10px;
+    grid-template-rows:1fr auto 1fr auto;
+  }
+  #details.section .split:has(.detail-media) > div,
+  #details.section .split figure:has(.detail-media) {display:contents}
+  #details.section .split img.detail-media {grid-area:1/1/4/2; align-self:center}
+  #details.section .split:has(.detail-media) .eyebrow {grid-area:1/2; align-self:end; margin:0}
+  #details.section .split:has(.detail-media) h3 {grid-area:2/2; margin:0}
+  #details.section .split:has(.detail-media) .caption {grid-area:3/2; padding-top:10px; border-top:1px solid #dce0da}
+  #details.section .split:has(.detail-media) p:last-child {grid-area:4/1/5/3; margin:4px 0 0}
+}
+
+/* Localised door guides and apartment packages. The primary photo always
+   sets the height, so a door or diagram remains visible from top to bottom. */
+figure.ld-figure > img,
+figure.ld-figure.ld-catalog-photo > img,
+figure.ld-hero-media > img,
+figure.editorial-media.vf-region-wide > picture > img,
+.ar-wpc-page figure.ar-media-figure > img,
+.ar-wpc-page figure.ar-media-figure > picture > img,
+.landing-es-latam .ship-figure > img,
+:is(figure.ld-figure,figure.editorial-media,.ar-wpc-page figure.ar-media-figure) .vf-region-main img {
+  display:block; width:100%!important; height:auto!important; max-height:none;
+  aspect-ratio:auto!important; object-fit:contain!important;
+}
+.landing-es-latam .line img {height:auto!important; aspect-ratio:auto; align-self:center}
+.vf-region-spread {
+  display:grid; grid-template-columns:60% minmax(0,1fr);
+  width:100%; gap:3px; background:#fff; overflow:hidden;
+}
+.vf-region-portrait {grid-template-columns:53% minmax(0,1fr)}
+.vf-region-pack {grid-template-columns:56% minmax(0,1fr)}
+.vf-region-main, .vf-region-details {min-width:0; min-height:0}
+.vf-region-details {display:grid; gap:3px; grid-template-rows:repeat(2,minmax(0,1fr))}
+.vf-region-pack .vf-region-details {grid-template-rows:minmax(0,1.45fr) minmax(0,1fr)}
+.vf-region-details > div {min-width:0; min-height:0; position:relative; overflow:hidden}
+:is(figure.ld-figure,figure.editorial-media,.ar-wpc-page figure.ar-media-figure) .vf-region-details img {
+  display:block; position:absolute; inset:0; margin:0; padding:0; border:0; border-radius:0;
+  width:100%!important; height:100%!important; max-height:none; object-fit:cover!important;
+  transform:scale(var(--region-zoom,1)); transform-origin:var(--region-origin,center);
+  object-position:var(--region-position,center);
+}
+.vf-region-section {--region-position:50% 5%}
+.vf-region-hinge {--region-zoom:1.42; --region-origin:60% 50%}
+.vf-region-arch {--region-zoom:2.05; --region-origin:7% 4%; --region-position:50% 0%}
+.vf-region-lever {--region-zoom:2.65; --region-origin:72% 53%}
+.vf-region-display-left {--region-zoom:2.14; --region-origin:3% 28%; --region-position:50% 0%}
+.vf-region-display-right {--region-zoom:2.14; --region-origin:97% 28%; --region-position:50% 0%}
+.vf-region-grain {--region-zoom:2.43; --region-origin:48% 53%}
+.vf-region-trim {--region-zoom:1.69; --region-origin:52% 56%; --region-position:50% 64%}
+.vf-region-handles {--region-zoom:1.58; --region-origin:45% 37%; --region-position:50% 30%}
+.vf-region-spread:has([data-vf-unavailable]) {grid-template-columns:minmax(0,1fr)}
+.vf-region-spread:has([data-vf-unavailable]) .vf-region-details {display:none}
+figure:has(> .vf-region-spread .vf-region-main [data-vf-unavailable]) {display:none!important}
+
+/* Each guide and planning card keeps its full subject or shows related details. */
+.editorial-index-page .editorial-card .editorial-card-media {
+  display:block; position:relative; aspect-ratio:5/4; overflow:hidden;
+  background:none; padding:0; min-height:0;
+}
+.vf-ed-set {
+  position:relative; display:grid; width:100%; aspect-ratio:5/4; min-width:0;
+  grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
+  overflow:hidden; gap:3px; background:#fff; isolation:isolate;
+}
+.vf-ed-set .vf-ed-tile {position:relative; display:block; overflow:hidden; min-width:0; min-height:0;}
+.editorial-index-page .editorial-card .vf-ed-set .vf-ed-tile img,
+.vf-projects-page :is(.vf-project-feature,.vf-project-card) .vf-ed-set .vf-ed-tile img {
+  position:absolute; inset:0; margin:0; padding:0; border:none; border-radius:0;
+  display:block; width:100%; height:100%; max-height:none; max-width:none;
+  object-fit:cover; object-position:var(--ed-pos,50% 50%); aspect-ratio:auto;
+  transform:scale(var(--ed-zoom,1)); transform-origin:var(--ed-origin,center); background:#fff;
+}
+.vf-ed-set[data-photo-layout="leaf"] {grid-template-columns:76% minmax(0,1fr)}
+.vf-ed-set:is([data-photo-layout="twin"],[data-photo-layout="hardware"]) {grid-template-columns:60% minmax(0,1fr)}
+.vf-ed-set:is([data-photo-layout="slim"],[data-photo-layout="tall"]) {grid-template:repeat(2,minmax(0,1fr)) / 44% minmax(0,1fr);}
+.vf-ed-set:is([data-photo-layout="slim"],[data-photo-layout="tall"]) .vf-ed-tile:first-child {grid-row:span 2}
+.vf-ed-set[data-photo-layout="slim"] .vf-ed-tile:first-child {--ed-zoom:1.09}
+.vf-ed-set[data-photo-layout="steel"] {grid-template-columns:1fr 1fr 1.65fr; padding-block:10%;background:#f5f4ee;}
+.vf-ed-set[data-photo-layout="steel"] .vf-ed-tile {mix-blend-mode:multiply;}
+.vf-ed-set[data-photo-layout="steel"] .vf-ed-tile img {object-fit:contain!important}
+.vf-ed-set[data-photo-layout="sheet"] {grid-template-rows:60% minmax(0,1fr);}
+.vf-ed-set[data-photo-layout="sheet"] .vf-ed-tile:first-child img {object-fit:contain!important;}
+.vf-ed-set[data-photo-layout="profiles"] {grid-template-rows:50% minmax(0,1fr)}
+.vf-ed-set[data-photo-layout="hardware"] .vf-ed-tile:first-child {
+  --ed-pos:96% 50%; --ed-origin:96% 50%; --ed-zoom:1.12;
+}
+.vf-ed-set .vf-ed-section {--ed-pos:50% 16%}
+.vf-ed-set .vf-ed-focus {--ed-zoom:1.8}
+.vf-ed-set .vf-ed-latch {--ed-pos:99% 50%; --ed-zoom:2.15; --ed-origin:50% 68%}
+.vf-ed-set .vf-ed-jamb {--ed-pos:0% 50%; --ed-zoom:2; --ed-origin:50% 68%}
+.vf-ed-set .vf-ed-moulding {--ed-pos:18% 50%; --ed-zoom:1.5}
+.vf-ed-set .vf-ed-timber {--ed-zoom:1.65}
+.vf-ed-set:has([data-vf-unavailable]) {grid-template:1fr/1fr;}
+.vf-ed-set .vf-ed-tile:has([data-vf-unavailable]) {display:none;}
+
+/* A photo and its original caption share the available line on larger screens.
+   The picture sets its own height. Diagrams and film players are excluded. */
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img[src$=".webp"]) {
+  box-sizing:border-box; width:100%; min-height:0; height:auto; aspect-ratio:auto;
+  overflow:hidden; border-radius:10px; padding:0; margin-inline:auto;
+  max-width:660px; background:transparent;
+}
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img[src$=".webp"]) picture {
+  display:block; width:100%; height:auto; position:static; min-height:0; aspect-ratio:auto;
+}
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure img[src$=".webp"] {
+  display:block; position:static; margin:0; padding:0;
+  width:100%!important; max-width:100%!important; height:auto!important;
+  max-height:none!important; object-fit:contain!important;
+  aspect-ratio:auto!important; border:0; border-radius:0; background:none;
+}
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img[src$=".webp"]):has(>figcaption) {
+  display:grid; grid-template-columns:minmax(0,1fr);
+  gap:0; align-items:center; background:#f2f1eb; border:1px solid #e4e2d8;
+}
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img[src$=".webp"]) > figcaption {
+  position:static; display:block; box-sizing:border-box; width:100%; height:auto;
+  margin:0; padding:16px 20px; font-size:14px; line-height:1.6;
+  color:#3d5146; border:0; text-align:left; background:transparent; overflow-wrap:anywhere;
+}
+@media (min-width: 850px) {
+  html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img[src$=".webp"]):has(>figcaption):not(.vf-guide-hero figure):not(.editorial-inline-media > figure) {
+    max-width:var(--ed-width,820px);
+    grid-template-columns:minmax(0,var(--ed-col,57%)) minmax(0,1fr);
+  }
+  html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img[src$=".webp"]):has(>figcaption):not(.vf-guide-hero figure):not(.editorial-inline-media > figure) > figcaption {
+    padding:clamp(18px,2.2vw,32px); font-size:16px;
+  }
+}
+/* Narrow door faces use the caption as a companion at every width. */
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img:is([src$="/steel-01.webp"],[data-full-src$="/steel-01.webp"],[src$="/steel-03.webp"],[data-full-src$="/steel-03.webp"],[src$="horizontal-door-face.webp"],[data-full-src$="horizontal-door-face.webp"],[src$="woodgrain-face-dark-detail.webp"],[data-full-src$="woodgrain-face-dark-detail.webp"])):has(>figcaption) {
+  max-width:615px!important;
+  grid-template-columns:minmax(0,31%) minmax(0,1fr)!important;
+}
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img:is([src$="horizontal-door-face.webp"],[data-full-src$="horizontal-door-face.webp"],[src$="woodgrain-face-dark-detail.webp"],[data-full-src$="woodgrain-face-dark-detail.webp"])) img {
+  width:230%!important; max-width:none!important; margin-inline:-65%;
+}
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img:is([src$="horizontal-door-face.webp"],[data-full-src$="horizontal-door-face.webp"],[src$="woodgrain-face-dark-detail.webp"],[data-full-src$="woodgrain-face-dark-detail.webp"])) >figcaption {
+  background:#f2f1eb; align-self:stretch; display:grid; align-content:center; position:relative;
+}
+@media (min-width: 850px) {
+  html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img:is([src$="/steel-02.webp"],[data-full-src$="/steel-02.webp"])):has(>figcaption):not(.editorial-inline-media > figure) {
+    --ed-col:48%; max-width:730px;
+  }
+}
+
+/* The original lever image has an empty left third inside the source file. */
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img:is([src$="/black-lever-and-backplate.webp"],[data-full-src$="/black-lever-and-backplate.webp"])) {
+  --ed-col:47%; --ed-width:760px;
+}
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure img:is([src$="/black-lever-and-backplate.webp"],[data-full-src$="/black-lever-and-backplate.webp"]) {
+  width:143%!important; max-width:none!important; margin-left:-43%;
+}
+html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img[width="1080"][height="1440"],img[width="675"][height="900"],img[width="450"][height="600"]) {
+  --ed-col:48%; --ed-width:780px;
+}
