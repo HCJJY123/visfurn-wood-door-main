@@ -80,7 +80,10 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
         }
       }
       const target = path.join(mediaDir, name);
-      await fs.copyFile(cacheFile, target); outputBytes += (await fs.stat(target)).size; generated++;
+      await fs.copyFile(cacheFile, target);
+      const { size } = await fs.stat(target);
+      outputBytes += size;
+      generated++;
     }
   });
   let htmlPages = 0;

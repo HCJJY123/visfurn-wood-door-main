@@ -882,3 +882,10 @@ html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figu
   .article-content .tech-box:has(> .detail-img) > p {padding-left:20px}
   .article-content .tech-box > img.detail-img {height:auto!important; max-height:none}
 }
+
+/* Match the 1920 x 1080 poster to the inline video frame on retina displays. */
+.about-page .af-video-details .about-video-section video:not(:fullscreen) {
+  max-width:960px;
+  max-height:540px;
+  margin-inline:auto;
+}
