@@ -776,8 +776,8 @@ figure:has(> .vf-region-spread .vf-region-main [data-vf-unavailable]) {display:n
 }
 .vf-ed-set .vf-ed-section {--ed-pos:50% 16%}
 .vf-ed-set .vf-ed-focus {--ed-zoom:1.8}
-.vf-ed-set .vf-ed-latch {--ed-pos:99% 50%; --ed-zoom:2.15; --ed-origin:50% 68%}
-.vf-ed-set .vf-ed-jamb {--ed-pos:0% 50%; --ed-zoom:2; --ed-origin:50% 68%}
+.vf-ed-set .vf-ed-latch {--ed-pos:99% 50%; --ed-zoom:2.15; --ed-origin:15% 68%}
+.vf-ed-set .vf-ed-jamb {--ed-pos:0% 50%; --ed-zoom:2; --ed-origin:15% 68%}
 .vf-ed-set .vf-ed-moulding {--ed-pos:18% 50%; --ed-zoom:1.5}
 .vf-ed-set .vf-ed-timber {--ed-zoom:1.65}
 .vf-ed-set:has([data-vf-unavailable]) {grid-template:1fr/1fr;}
@@ -823,7 +823,7 @@ html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figu
   grid-template-columns:minmax(0,31%) minmax(0,1fr)!important;
 }
 html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img:is([src$="horizontal-door-face.webp"],[data-full-src$="horizontal-door-face.webp"],[src$="woodgrain-face-dark-detail.webp"],[data-full-src$="woodgrain-face-dark-detail.webp"])) img {
-  width:230%!important; max-width:none!important; margin-inline:-65%;
+  width:100%!important; aspect-ratio:1 / 2.3!important; object-fit:cover!important; object-position:center;
 }
 html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img:is([src$="horizontal-door-face.webp"],[data-full-src$="horizontal-door-face.webp"],[src$="woodgrain-face-dark-detail.webp"],[data-full-src$="woodgrain-face-dark-detail.webp"])) >figcaption {
   background:#f2f1eb; align-self:stretch; display:grid; align-content:center; position:relative;
@@ -843,4 +843,22 @@ html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figu
 }
 html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figure:has(img[width="1080"][height="1440"],img[width="675"][height="900"],img[width="450"][height="600"]) {
   --ed-col:48%; --ed-width:780px;
+}
+
+/* Construction note: place the room photo beside the purchasing guidance. */
+.article-content .tech-box:has(> .detail-img) {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); padding:0;
+  column-gap:clamp(20px,3vw,32px); overflow:hidden; background:#f3f2ed;
+}
+.article-content .tech-box:has(> .detail-img) > b {align-self:end; padding:22px 22px 0 0}
+.article-content .tech-box:has(> .detail-img) > p {align-self:start; margin:10px 0 0; padding:0 22px 22px 0}
+.article-content .tech-box > img.detail-img {
+  grid-area:1/1/3/2; margin:0; width:100%!important; height:100%!important; min-height:0;
+  border-radius:0; object-fit:cover!important;
+}
+@media(max-width:749px) {
+  .article-content .tech-box:has(> .detail-img) {display:block}
+  .article-content .tech-box:has(> .detail-img) > b {display:block; padding-left:20px}
+  .article-content .tech-box:has(> .detail-img) > p {padding-left:20px}
+  .article-content .tech-box > img.detail-img {height:auto!important; max-height:none}
 }
