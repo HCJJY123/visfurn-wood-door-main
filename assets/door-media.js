@@ -28,6 +28,16 @@
       slide.dispatchEvent(new Event('vf:slide-error'));
       return;
     }
+    const tile = img.closest('.vf-tile');
+    if (tile) {
+      collapse(tile);
+      const board = tile.closest('.vf-mosaic');
+      const available = board.querySelectorAll('.vf-tile:not([data-vf-unavailable])');
+      board.dataset.remaining = String(available.length);
+      if (available.length) return;
+      collapse(board);
+      if (!tile.closest('.vf-category-card')) return;
+    }
     const range = img.closest('.vf-range-images');
     if (range) {
       collapse(img.closest('a'));
@@ -74,4 +84,84 @@
   for (const img of document.images) {
     if (img.complete && !img.naturalWidth && (img.currentSrc || img.getAttribute('src'))) failed(img);
   }
+})();
+
+/* Native links open the uncropped photographs even without the viewer. */
+(() => {
+  const gallery = document.querySelector('.vf-mosaic')?.closest('.vf-photo-set');
+  if (!gallery || typeof HTMLDialogElement === 'undefined' ||
+      typeof HTMLDialogElement.prototype.showModal !== 'function') return;
+  const photos = [...gallery.querySelectorAll('.vf-range-images a')];
+  const open = gallery.querySelector('.vf-open-photos');
+  if (!photos.length || !open) return;
+  const viewer = document.createElement('dialog');
+  viewer.className = 'vf-photo-viewer';
+  viewer.setAttribute('aria-label', 'Product photographs');
+  viewer.innerHTML = '<div class="vf-view-bar"><span class="vf-view-count"></span>' +
+    '<button type="button" autofocus aria-label="Close photos" class="vf-view-close">×</button></div>' +
+    '<div class="vf-view-stage"><img alt=""></div>' +
+    '<div class="vf-view-bar"><button type="button" aria-label="Previous photo">←</button>' +
+    '<span class="vf-view-title" aria-live="polite"></span>' +
+    '<button type="button" aria-label="Next photo">→</button></div>';
+  const stage = viewer.querySelector('.vf-view-stage');
+  const frame = stage.querySelector('img');
+  const title = viewer.querySelector('.vf-view-title');
+  const count = viewer.querySelector('.vf-view-count');
+  const [close, prev, next] = viewer.querySelectorAll('button');
+  let current = 0;
+  let start = null;
+  function show(index, detail = false) {
+    current = (index + photos.length) % photos.length;
+    const item = photos[current];
+    const image = item.querySelector('img');
+    const text = item.querySelector('span').textContent;
+    title.textContent = detail ? 'Lever and gold-tone detail' : text;
+    count.textContent = (current + 1) + ' / ' + photos.length;
+    stage.classList.toggle('vf-view-detail', detail);
+    frame.removeAttribute('data-vf-unavailable');
+    frame.alt = detail ? 'Dark lever and gold-coloured line on the showroom door' : image.alt;
+    frame.src = item.href;
+  }
+  frame.addEventListener('error', () => {
+    if (viewer.open) title.textContent = 'Image unavailable. Try another view.';
+  });
+  function launch(idx, detail) {
+    if (!viewer.isConnected) document.body.append(viewer);
+    show(idx, detail);
+    viewer.showModal();
+  }
+  close.addEventListener('click', () => viewer.close());
+  prev.addEventListener('click', () => show(current - 1));
+  next.addEventListener('click', () => show(current + 1));
+  viewer.addEventListener('click', event => {
+    if (event.target === viewer) viewer.close();
+  });
+  viewer.addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      show(current + (event.key === 'ArrowLeft' ? -1 : 1));
+    }
+  });
+  stage.addEventListener('touchstart', event => {
+    start = event.touches.length === 1 ? event.touches[0] : null;
+  }, {passive:true});
+  stage.addEventListener('touchend', event => {
+    if (!start) return;
+    const dx = event.changedTouches[0].clientX - start.clientX;
+    const dy = event.changedTouches[0].clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > 1.5 * Math.abs(dy)) show(current + (dx < 0 ? 1 : -1));
+  }, {passive:true});
+  stage.addEventListener('touchcancel', () => { start = null; });
+  gallery.addEventListener('click', event => {
+    const link = event.target.closest('a[data-view]');
+    if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.altKey) return;
+    const index = Number(link.dataset.view);
+    if (!photos[index]) return;
+    launch(index, link.classList.contains('vf-macro'));
+    event.preventDefault();
+  });
+  open.addEventListener('click', () => launch(0));
+  open.hidden = false;
 })();
