@@ -889,3 +889,9 @@ html:has(link[rel="canonical"]:is([href*="/blog/"],[href*="/case-study/"])) figu
   max-height:540px;
   margin-inline:auto;
 }
+
+/* Keep portrait views within the height of a full-size door photograph. */
+@media (min-resolution: 3dppx) and (max-width: 540px) {
+  dialog.vf-photo-viewer[open] { max-height:798px; }
+  .vf-view-stage.vf-view-detail img { transform:scale(1.32); }
+}

@@ -6,15 +6,15 @@ const grids = {
     arched: [[63,270],[50,215]], campus: [[42,335],[42,330]],
     education: [[51,215],[72,305],[77,325]], entry: [[67,285],[103,435]],
     estate: [[55,435],[52,420],[32,250]], foyer: [[55,435],[32,250],[48,385]],
-    'health-store': [[61,395],[60,385],[31,200]], 'hospital-pair': [[49,390],[42,330]],
-    hotel: [[41,170],[95,405],[68,290]], 'interior-store': [[65,545],[30,215],[87,735]],
+    'health-store': [[66,420],[65,410],[35,230]], 'hospital-pair': [[49,390],[42,330]],
+    hotel: [[41,170],[95,405],[68,290]], 'interior-store': [[65,545],[34,235],[87,735]],
     lineup: [[27,115],[27,115],[27,115]], 'lineup-pair': [[19,145],[18,140],[31,245]],
     oak: [[68,415],[34,210],[61,375]], passage: [[60,255],[50,215]],
     residential: [[67,285],[150,635]], resin: [[55,435],[32,250],[32,250]],
-    'school-store': [[53,340],[71,465],[76,495]], suite: [[39,305],[94,750],[65,515]],
+    'school-store': [[56,360],[75,490],[83,535]], suite: [[42,335],[99,815],[66,550]],
     surface: [[67,285],[31,130],[34,140]], swing: [[67,285],[112,475]],
     'wood-pair': [[42,335],[52,410]], 'wood-store': [[65,545],[35,225],[41,305]],
-    'wpc-store': [[46,390],[46,390],[44,330],[93,715]],
+    'wpc-store': [[46,390],[46,390],[44,330],[98,755]],
   },
   picture: {
     clinic: [[54,320],[36,210],[36,210]], corridor: [[56,325],[32,190],[32,190]],
@@ -67,10 +67,11 @@ function photoSizes(html) {
       }
     }
     else if(/<a\b[^>]*\bdata-view="\d+"[^>]*>\s*$/i.test(prefix)) fit=aspect>1.8?[28,100]:aspect>1.1?[22,82]:[16,60];
-    else if(/class="product-card-v2">\s*<picture>\s*$/i.test(prefix)) fit=[52,915];
+    else if(/project-system-scope__visual">\s*<picture>\s*$/i.test(prefix)) fit=[90,610];
+    else if(/class="product-card-v2">\s*<picture>\s*$/i.test(prefix)) fit=[78,915];
     else if(/vf-rfq-reference">\s*<picture>\s*$/i.test(prefix)) fit=aspect<.55?[26,235]:/collection-s08/.test(tag)?[40,500]:[71,365];
     else if(/class="card-media">\s*<picture>\s*$/i.test(prefix)) fit=[90,445];
-    else if(/<article[^>]*>\s*$/i.test(prefix) && /390px/.test(tag)) fit=[108,450];
+    else if(/\bsolution-backdrop\b/.test(tag)) fit=[110,625];
     else if(/black-lever-and-backplate/.test(tag)) fit=[132,710];
     else if(!fit && !/\ssizes=/.test(tag) && !/<picture[^>]*>\s*$/i.test(prefix)) fit=[100,595];
     if (!fit) return tag;
