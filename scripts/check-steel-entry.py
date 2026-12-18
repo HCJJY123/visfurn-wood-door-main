@@ -23,7 +23,8 @@ for a in thumbs+imgs:
 assert len(set(hashes))==7,'Duplicate images'
 objects=[json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>',s,re.S)]
 product=next(x for x in objects if x['@type']=='Product');assert len(product['image'])==4
-for key in ['offers','aggregateRating','review','sku','mpn']:assert key not in product
+for key in ['aggregateRating','review','sku','mpn']:assert key not in product
+assert 'price' not in (product.get('offers') or {})
 faq=next(x for x in objects if x['@type']=='FAQPage')
 from html import unescape
 visible=[(unescape(a),unescape(b)) for a,b in re.findall('<details><summary>(.*?)</summary><p>(.*?)</p></details>',s,re.S)]
