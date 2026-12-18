@@ -1209,26 +1209,26 @@ setupFloatingActions();
   section.innerHTML = `
     <div class="vf-inline-rfq__head">
       <div>
-        <p class="vf-inline-rfq__eyebrow">Direct Factory Quotation Desk · VISFURN</p>
-        <h2 class="vf-inline-rfq__title" id="vf-inline-rfq-title">Request Quotation &amp; Sample Review for ${escapeHtml(pageTitle)}</h2>
-        <p class="vf-inline-rfq__sub">No full CAD schedule required to start. Standard bulk MOQ: 50 sets per order (minimum 10 sets per model); paid samples and smaller commercial trials are reviewed separately.</p>
+        <p class="vf-inline-rfq__eyebrow">Direct Factory Quotation Desk · Tianjin Visfurn Furniture Co., Ltd.</p>
+        <h2 class="vf-inline-rfq__title" id="vf-inline-rfq-title">Request a Project Quotation for ${escapeHtml(pageTitle)}</h2>
+        <p class="vf-inline-rfq__sub">Share your quantity, sizes, door frame, hardware and destination port for FOB or CIF pricing and container loading details. Production lead time depends on order quantity, door specifications, hardware requirements and production schedule.</p>
       </div>
     </div>
     <form class="vf-inline-rfq__form" action="https://formspree.io/f/xoeadjwv" method="post" novalidate>
       <div class="vf-inline-rfq__grid vf-inline-rfq__grid--4">
         <label class="vf-inline-rfq__field">Your Name *<input name="name" autocomplete="name" placeholder="Your name" required></label>
         <label class="vf-inline-rfq__field">Business Email *<input name="_replyto" type="email" autocomplete="email" placeholder="name@company.com" required></label>
-        <label class="vf-inline-rfq__field">Destination Country<input name="country" autocomplete="country-name" placeholder="e.g. UAE, USA, Saudi Arabia"></label>
-        <label class="vf-inline-rfq__field">Estimated Quantity<input name="quantity" placeholder="e.g. 50 sets, or sample review"></label>
-        <label class="vf-inline-rfq__field vf-inline-rfq__field--wide">Door Needs / Questions<textarea name="requirements" rows="2" placeholder="Tell us door type, sizes, wall thickness, finish, or ask about FOB/EXW pricing and sample review."></textarea></label>
+        <label class="vf-inline-rfq__field">Destination Country / Port<input name="country" autocomplete="country-name" placeholder="e.g. UAE (Jebel Ali), USA, Saudi Arabia"></label>
+        <label class="vf-inline-rfq__field">Estimated Quantity<input name="quantity" placeholder="e.g. project quantity or container load"></label>
+        <label class="vf-inline-rfq__field vf-inline-rfq__field--wide">Project Requirements, Sizes, Frame &amp; Hardware<textarea name="requirements" rows="2" placeholder="Share door category, opening/leaf sizes, frame &amp; hardware specs, applicable project standards, or request FOB/CIF pricing and container loading details."></textarea></label>
       </div>
       <input type="hidden" name="submission_attempt_id">
       <div class="vf-inline-rfq__hp" aria-hidden="true"><input name="_gotcha" tabindex="-1" autocomplete="off"></div>
       <div class="vf-inline-rfq__actions">
-        <button class="vf-inline-rfq__submit" type="submit">Request Factory Quote</button>
+        <button class="vf-inline-rfq__submit" type="submit">Get a Bulk Order Quote</button>
         <a class="vf-inline-rfq__wa" href="${buildInlineWaHref()}" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="inline_rfq_whatsapp" data-product-name="${escapeHtml(pageTitle)}">Chat on WhatsApp (+86 188 3027 8977)</a>
       </div>
-      <p class="vf-inline-rfq__status" role="status" aria-live="polite">Submitted for delivery to rose@visfurn.com · No obligation.</p>
+      <p class="vf-inline-rfq__status" role="status" aria-live="polite">Submitted for delivery to rose@visfurn.com · Contact us for a project-specific delivery estimate.</p>
     </form>
   `;
 
