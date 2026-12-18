@@ -75,16 +75,41 @@
   line-height: 1.45 !important;
 }
 
-/* 3. Prevent floating WhatsApp pill from overlapping primary hero CTA buttons on desktop */
+/* 3. Move floating WhatsApp pill to bottom-right on desktop so it never overlaps left-aligned primary CTAs or contact cards */
 @media (min-width: 621px) {
+  .vf-whatsapp-float,
   .vf-floating-actions:not(.vf-tablet-actions) > .vf-whatsapp-float {
-    bottom: 16px !important;
-    left: 16px !important;
+    right: 20px !important;
+    left: auto !important;
+    bottom: 20px !important;
     padding: 9px 14px !important;
     font-size: 12.5px !important;
     box-shadow: 0 6px 18px rgba(15, 29, 22, .22) !important;
     opacity: .96;
   }
+  html[dir="rtl"] .vf-whatsapp-float,
+  html[dir="rtl"] .vf-floating-actions:not(.vf-tablet-actions) > .vf-whatsapp-float {
+    left: 20px !important;
+    right: auto !important;
+  }
+}
+
+/* 3b. Ensure #quote-form anchor jump clears the sticky header and keep required asterisk inline */
+#quote-form {
+  scroll-margin-top: 148px !important;
+}
+@media (max-width: 760px) {
+  #quote-form {
+    scroll-margin-top: 118px !important;
+  }
+}
+.contact-quote-form .vf-field-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.contact-quote-form .vf-field-label span[aria-hidden="true"] {
+  color: #9e2a2b;
 }
 
 /* 4. Inline Quick-RFQ Box mounted on product category & SKU pages */

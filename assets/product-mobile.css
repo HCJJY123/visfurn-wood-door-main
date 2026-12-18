@@ -26,7 +26,7 @@
   }
   body.vf-product-detail :is(.vf-hero, .pdp-main-grid, .wpc-hero-grid, .pvc-hero-grid, .brown-hero, .smart-hero, .lab-hero, main.page > .hero) {
     grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
+    gap: 16px;
   }
   body.vf-product-detail :is(.vf-hero, .pdp-main-grid, .wpc-hero-grid, .pvc-hero-grid, .brown-hero, .smart-hero, .lab-hero, main.page > .hero) > * {
     min-width: 0; max-width: 100%;
@@ -59,7 +59,15 @@
   }
   body.vf-product-detail :is(.vf-main-img, .pdp-main-stage, .wpc-stage, .pvc-stage, .pvc-main-media, .brown-main-media, main.page .stage) img {
     display: block; width: 100%; max-width: 100%;
-    height: auto; max-height: none; aspect-ratio: auto; object-fit: contain;
+    height: auto; max-height: 300px; aspect-ratio: auto; object-fit: contain;
+    margin-inline: auto;
+  }
+  /* Keep mobile title and primary quotation CTA above/near the fold instead of buried below tall galleries */
+  body.vf-product-detail :is(.vf-hero-info, .pdp-info-sticky, .wpc-info, .pvc-info) {
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  body.vf-product-detail :is(.vf-hero-info, .pdp-info-sticky, .wpc-info) :is(.vf-actions, .pdp-actions, .wpc-actions) {
+    margin-top: 4px;
   }
   /* Intrinsic HTML dimensions must not become fixed CSS heights on narrow screens. */
   body.vf-product-detail main figure img,
