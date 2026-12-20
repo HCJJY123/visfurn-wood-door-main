@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
-"""Independent, re-runnable full-site verification for VISFURN AI image cleanup (OPS-20261212-001).
+"""Audit current public HTML, shared assets and optional dist against the image register.
 
-Checks BOTH source tree (182 HTML + CSS + JS) AND built dist/ output (182 HTML + CSS + JS + /_media/v1/):
-  1. Homepage Section 1 top carousel banner is byte-for-byte identical to base commit (10543d9bd1c81347084e2fa891944998d8af074e).
-  2. Strict allowlist verification across src, srcset, <source>, <link rel="preload">, inline styles,
-     CSS url(), JS strings, og:image, twitter:image, and JSON-LD image/primaryImageOfPage -> ZERO non-home-banner AI residuals.
-  3. Original 87 ai-provenance.csv remaining rows and 94 non-home protected-scan.csv banner rows -> ZERO residuals.
-  4. Row-by-row missing-local-asset audit comparing base vs head vs dist -> proves ZERO newly introduced missing assets.
-  5. Every referenced local raster image in source and dist/ opens and decodes cleanly (ZERO corrupt/404 images).
-  6. Every JSON-LD block across all 182 HTML pages parses cleanly.
-
-Usage:
-  python3 scripts/verify-zero-ai-site.py [--base-sha 10543d9bd1c81347084e2fa891944998d8af074e] [--write-reports]
+The 2026 cleanup remains a regression baseline. Its frozen homepage carousel
+is a historical exception only. Digest matches prove identity, not authenticity.
+Run after npm run build with --require-dist for release verification.
 """
+from datetime import datetime, timezone, timedelta
+import hashlib, os
 import argparse, csv, json, pathlib, re, subprocess, sys
 try:
     from PIL import Image
@@ -21,7 +15,21 @@ except ImportError:
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 AUDIT_OLD = REPO / "docs/image-review-body-20261210"
-AUDIT_NEW = REPO / "docs/image-review-full-20261212"
+AUDIT_NEW = REPO / "out/image-review"
+REGISTER = json.loads((REPO / "scripts/image-digests.json").read_text(encoding="utf-8"))
+
+def public_html(root):
+    # Follow performance/build-media.cjs and .vercelignore, never the archived CSV.
+    skip = {"node_modules", "dist", "_media", "screenshots", "deliveries",
+            "docs", "scripts", "performance", "src"}
+    pages = []
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in skip
+                   and not (pathlib.Path(folder) == root and d == "source")]
+        pages.extend((pathlib.Path(folder) / f).relative_to(root).as_posix()
+                     for f in files if not f.startswith(".") and f.lower().endswith(".html"))
+    return sorted(pages)
+
 
 # Strict allowlist of verified real / brand / technical assets
 REAL_HOME_ALLOWED = (
@@ -33,7 +41,7 @@ REAL_HOME_ALLOWED = (
     "/assets/images/home/featured/visfurn-interior-door-lifestyle-collection",
 )
 
-HOME_TOP_BANNER_ALLOWED = (
+LEGACY_HOME_BANNER = (
     "visfurn-home-hero-showroom",
     "visfurn-eco-wood-door-hero",
     "visfurn-home-hero-mobile-walnut-panel-door",
@@ -41,8 +49,12 @@ HOME_TOP_BANNER_ALLOWED = (
 
 def is_allowed_source_url(u: str, rel_file: str) -> bool:
     u = u.replace("https://www.visfurn.com", "").replace("http://www.visfurn.com", "")
+    if ".." in pathlib.PurePosixPath(u).parts:
+        return False
     if u.endswith(".svg"):
         return True
+    if u.startswith(("/factory-media/", "/assets/door-buying/")):
+        return u in REGISTER  # exact files only, including #239, #240 and #242
     if u.startswith("/assets/brand/"):
         return True
     if u.startswith("/assets/content-photos/"):
@@ -57,9 +69,22 @@ def is_allowed_source_url(u: str, rel_file: str) -> bool:
         return True
     if any(u.startswith(p) for p in REAL_HOME_ALLOWED):
         return True
-    if rel_file == "index.html" and any(k in u for k in HOME_TOP_BANNER_ALLOWED):
-        return True
+    if u.startswith("/assets/images/hero/") and any(k in u for k in LEGACY_HOME_BANNER):
+        return rel_file == "index.html"
     return False
+
+def is_generated_hero(u: str, rel_file: str, digest: str) -> bool:
+    # performance/hero-density.cjs names each generated rendition by its own
+    # encoded bytes. Never permit a generated filename in the source register.
+    if rel_file != "index.html":
+        return False
+    m = re.fullmatch(r"/assets/images/hero/([a-z-]+)-([0-9a-f]{12})-(\d+)\.(webp|avif|jpg)", u)
+    if not m or m[1] not in LEGACY_HOME_BANNER or m[2] != digest[:12]:
+        return False
+    mobile = m[1] == "visfurn-home-hero-mobile-walnut-panel-door"
+    if mobile:
+        return m[3] in {"1024", "1344"}
+    return m[3] in {"2440", "3200"} and m[4] in {"webp", "avif"}
 
 def is_allowed_dist_url(u: str, rel_file: str) -> bool:
     u_clean = u.replace("https://www.visfurn.com", "").replace("http://www.visfurn.com", "")
@@ -67,8 +92,8 @@ def is_allowed_dist_url(u: str, rel_file: str) -> bool:
         return True  # verified via build-media hash allowlist below
     return is_allowed_source_url(u_clean, rel_file)
 
-IMG_ABS_RE = re.compile(r'(?:https?://www\.visfurn\.com)?(/(?:assets|images|_media/v1)/[^\s"\'<>(),]+?\.(?:webp|avif|png|jpe?g|gif))', re.I)
-IMG_REL_RE = re.compile(r'["\'(]((?:assets|images)/[^\s"\'<>(),]+?\.(?:webp|avif|png|jpe?g|gif))', re.I)
+IMG_ABS_RE = re.compile(r'(?:https?://www\.visfurn\.com)?(/(?:assets|factory-media|images|_media/v1)/[^\s"\'<>(),]+?\.(?:webp|avif|png|jpe?g|gif))', re.I)
+IMG_REL_RE = re.compile(r'["\'(]((?:assets|factory-media|images)/[^\s"\'<>(),]+?\.(?:webp|avif|png|jpe?g|gif))', re.I)
 
 def extract_urls(text: str) -> set:
     return set(IMG_ABS_RE.findall(text)) | {"/" + x for x in IMG_REL_RE.findall(text)}
@@ -81,12 +106,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-sha", default="10543d9bd1c81347084e2fa891944998d8af074e")
     ap.add_argument("--write-reports", action="store_true")
+    ap.add_argument("--require-dist", action="store_true")
+    ap.add_argument("--task-id", default=os.getenv("OPS_TASK_ID"))
     args = ap.parse_args()
+    if args.require_dist and not (REPO / "dist").is_dir():
+        ap.error("Missing dist. Run npm run build first.")
 
     with open(AUDIT_OLD / "page-scope.csv", newline="", encoding="utf-8-sig") as f:
-        scope_htmls = [r["源码文件"] for r in csv.DictReader(f)]
+        historical_pages = {r["源码文件"] for r in csv.DictReader(f)}
+    scope_htmls = public_html(REPO)
+    if "index.html" not in scope_htmls:
+        ap.error("Missing source homepage")
 
-    # 1. Source scan (182 HTML + all CSS/JS under assets/)
+    # 1. Source scan (current HTML + all CSS/JS under assets/)
     src_residuals = []
     missing_rows = []
     jsonld_errors = []
@@ -168,13 +200,16 @@ def main():
             return None if raw[:2] == b"\xff\xd8" else "invalid_jpeg_header"
         return None
 
+    digest_failures = []
     src_decode_failures = []
     for u in sorted(src_existing_rasters):
+        if hashlib.sha256((REPO / u.lstrip("/")).read_bytes()).hexdigest() != REGISTER.get(u):
+            digest_failures.append(("source", u))
         err = verify_raster(REPO / u.lstrip("/"), u)
         if err:
             src_decode_failures.append((u, err))
 
-    # 3. Verify built dist/ output (all 182 HTML + CSS + JS + /_media/v1/ mapping)
+    # 3. Verify built dist/ output (all current HTML + CSS + JS + /_media/v1/ mapping)
     dist_dir = REPO / "dist"
     dist_checked = dist_dir.exists()
     dist_residuals = []
@@ -184,16 +219,19 @@ def main():
 
     if dist_checked:
         # Compute allowed /_media/v1/<key>-<hash>-<w>.webp keys from allowed source files
-        import hashlib
-        allowed_media_keys = set()
+        allowed_media_keys = {}
         for u in src_existing_rasters:
             fp = REPO / u.lstrip("/")
             if fp.exists():
                 h = hashlib.sha256(fp.read_bytes()).hexdigest()[:12]
-                allowed_media_keys.add(h)
+                allowed_media_keys.setdefault(h, set()).add(u)
 
         referenced_dist_media = set()
-        for rel in scope_htmls:
+        public_files = set(scope_htmls) | set(public_html(dist_dir))
+        public_files.update(f.relative_to(dist_dir).as_posix() for f in (dist_dir / "assets").rglob("*")
+                            if f.suffix.lower() in {".js", ".css"})
+        checked_raw = set()
+        for rel in sorted(public_files):
             dp = dist_dir / rel
             if not dp.exists():
                 dist_missing_new.append((rel, "HTML_MISSING_IN_DIST"))
@@ -203,7 +241,8 @@ def main():
                 if u.startswith("/_media/v1/"):
                     referenced_dist_media.add(u)
                     m_hash = re.search(r'-([0-9a-f]{12})-\d+\.webp$', u)
-                    if not m_hash or m_hash.group(1) not in allowed_media_keys:
+                    if not m_hash or not any(is_allowed_source_url(src, rel)
+                                              for src in allowed_media_keys.get(m_hash.group(1), ())):
                         dist_residuals.append((rel, u))
                     if not (dist_dir / u.lstrip("/")).exists():
                         dist_missing_new.append((rel, u))
@@ -211,9 +250,14 @@ def main():
                     if not is_allowed_dist_url(u, rel):
                         dist_residuals.append((rel, u))
                     if not (dist_dir / u.lstrip("/")).exists():
-                        # Ignore the known pre-existing json-ld 720px logo URL
-                        if "visfurn-logo-door-v2-720" not in u:
+                        if not any(r["page"] == rel and r["asset_url"] == u and r["present_in_baseline"]
+                                   and r["context"] == "json_ld_publisher_logo" for r in missing_rows):
                             dist_missing_new.append((rel, u))
+                    elif u not in checked_raw:
+                        checked_raw.add(u)
+                        digest = hashlib.sha256((dist_dir / u.lstrip("/")).read_bytes()).hexdigest()
+                        if digest != REGISTER.get(u) and not is_generated_hero(u, rel, digest):
+                            digest_failures.append(("dist", u))
 
         for u in sorted(referenced_dist_media):
             fp = dist_dir / u.lstrip("/")
@@ -230,6 +274,12 @@ def main():
     m1 = sec_re.search(orig_idx or "")
     m2 = sec_re.search(curr_idx)
     sec1_identical = bool(m1 and m2 and m1.group(1) == m2.group(1))
+
+    # No new uses of historical images, even elsewhere on the homepage.
+    if orig_idx:
+        for u in src_existing_rasters:
+            if any(k in u for k in LEGACY_HOME_BANNER) and curr_idx.count(u) != orig_idx.count(u):
+                src_residuals.append(("index.html", u))
 
     # 5. Original 87 ai-provenance.csv remaining rows & 94 non-home protected-scan.csv banner rows
     with open(AUDIT_OLD / "ai-provenance.csv", newline="", encoding="utf-8-sig") as f:
@@ -279,14 +329,15 @@ def main():
     preexisting_missing = [r for r in missing_rows if r["classification"] == "PRE_EXISTING_IN_BASELINE"]
 
     summary = {
-        "dateBeijing": "2026-12-12",
-        "taskId": "OPS-20261212-001",
+        "dateBeijing": datetime.now(timezone(timedelta(hours=8))).date().isoformat(),
+        "taskId": args.task_id,
         "baseSha": args.base_sha,
         "pagesScanned": len(scope_htmls),
+        "outsideHistoricScope": sorted(set(scope_htmls) - historical_pages),
+        "historicalPagesAbsent": sorted(historical_pages - set(scope_htmls)),
+        "unregisteredOrChangedImages": len(digest_failures),
+        "legacyHeroOnly": True,
         "homeTopBannerByteIdentical": sec1_identical,
-        "homeTopBannerProtectedSlots": 2,
-        "formerlyProtectedNonHomeBannersCleaned": 93,
-        "formerlyProtectedVerifiedRealKept": 1,
         "original87AiProvenanceResiduals": len(ai_87_hits),
         "formerlyProtected94NonHomeBannerResiduals": len(prot_94_hits),
         "sourceTreeAiResiduals": len(src_residuals),
@@ -315,6 +366,7 @@ def main():
     print(json.dumps(summary, indent=2))
     ok = (
         sec1_identical
+        and not digest_failures
         and len(ai_87_hits) == 0
         and len(prot_94_hits) == 0
         and len(src_residuals) == 0
@@ -326,9 +378,10 @@ def main():
         and len(unmatched_sku_failures) == 0
     )
     if not ok:
-        print("FAIL DETAILS:", {"src_residuals": src_residuals[:10], "dist_residuals": dist_residuals[:10], "new_missing": new_missing[:10], "decode_fail": src_decode_failures[:10] + dist_media_decode_failures[:10], "unmatched_sku_failures": unmatched_sku_failures}, file=sys.stderr)
+        print("FAIL DETAILS:", {"digest_failures": digest_failures[:10], "dist_missing": dist_missing_new[:10], "jsonld_errors": jsonld_errors[:10], "src_residuals": src_residuals[:10], "dist_residuals": dist_residuals[:10], "new_missing": new_missing[:10], "decode_fail": src_decode_failures[:10] + dist_media_decode_failures[:10], "unmatched_sku_failures": unmatched_sku_failures}, file=sys.stderr)
         sys.exit(1)
-    print("PASS: Full-site source + dist verification succeeded with ZERO non-home-banner AI residuals, ZERO newly introduced missing/corrupt assets, and 24/24 unmatched SKU spec modules verified.")
+    print("PASS:", "source + dist" if dist_checked else "source only (dist not checked)",
+          "image register, historical carousel, missing assets, JSON-LD and 24 SKU checks.")
 
 if __name__ == "__main__":
     main()

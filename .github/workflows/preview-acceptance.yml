@@ -1,40 +1,100 @@
 name: Preview Acceptance
 on:
   deployment_status:
+permissions:
+  contents: read
 jobs:
   accept:
     if: github.event.deployment_status.state == 'success' && startsWith(github.event.deployment_status.environment_url, 'https://visfurn-wood-door-site-') && endsWith(github.event.deployment_status.environment_url, '-mike123-s-projects.vercel.app')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       BASE: ${{ github.event.deployment_status.environment_url }}
-      BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
       PAGES: "/es/puertas-para-proyectos /solutions/door-schedule-quotation /contact / /products/interior-doors/white-moulded-solid-wood /products/hospital-doors /products/hospital-doors/modern-laboratory-door /products/hospital-doors/automatic-hermetic-sliding-door"
-      FILES: "/sitemap.xml /llms.txt /assets/main.js /robots.txt /2ad5155b9f4d0513e7f5dd67940e8a13.txt /downloads/door-schedule-template.csv /assets/content/asset-path-rules.json"
-      PRIVATE: "/.github/workflows/preview-acceptance.yml /scripts/check-es-latam-landing.py /.vercelignore /download-log.txt /.gitignore /.DS_Store /images/.DS_Store /source/.vercel/output/config.json /source/.vercel/output/static/robots.txt"
+      FILES: "/assets/images/products/hospital-doors/responsive/automatic-hermetic-sliding-door-front-1200.webp /assets/styles-v3-pdp-fix.css /sitemap.xml /llms.txt /assets/main.js /robots.txt /2ad5155b9f4d0513e7f5dd67940e8a13.txt /downloads/door-schedule-template.csv /assets/content/asset-path-rules.json"
+      PRIVATE: "/AGENTS.md /.github/workflows/preview-acceptance.yml /scripts/check-es-latam-landing.py /.vercelignore /download-log.txt /.gitignore /.DS_Store /images/.DS_Store /source/.vercel/output/config.json /source/.vercel/output/static/robots.txt"
       PW: "playwright@1.47.2"
     steps:
-      - name: HTTP status check
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+          path: deployed-source
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Add changed public HTML to the core preview sample
         run: |
+          set -euo pipefail
+          [[ "$BASE" =~ ^https://visfurn-wood-door-site-[a-z0-9-]+-mike123-s-projects\.vercel\.app$ ]] || exit 1
           mkdir -p out
-          H=(); [ -n "$BYPASS" ] && H=(-H "x-vercel-protection-bypass: $BYPASS")
-          for p in $PAGES $FILES; do
-            curl -sS -o /dev/null "${H[@]}" \
-              -w "$p status=%{http_code} redirect=%{redirect_url}\n" \
-              --connect-timeout 15 --max-time 30 "$BASE$p" | tee -a out/status.txt
-          done
-          for p in $PRIVATE; do
-            curl -sS -o /dev/null "${H[@]}" \
-              -w "EXPOSURE $p status=%{http_code}\n" \
-              --connect-timeout 15 --max-time 30 "$BASE$p" | tee -a out/status.txt
-          done
-      - name: Content checks
+          git -C deployed-source diff-tree --no-commit-id --name-only --diff-filter=ACMRT -r HEAD^ HEAD -- '*.html' > "$RUNNER_TEMP/changed-html"
+          python3 - <<'PYTHON'
+          import os, re, pathlib
+          pages = os.environ['PAGES'].split()
+          for file in (pathlib.Path(os.environ['RUNNER_TEMP'])/'changed-html').read_text().splitlines():
+              if not re.fullmatch(r'(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.html', file):
+                  continue
+              if file.split('/')[0] in {'source','src','scripts','performance','docs','templates','dist','node_modules'}:
+                  continue
+              path = ('/' + file[:-5]).removesuffix('/index') or '/'
+              if path not in pages:
+                  pages.append(path)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print('PAGES=' + ' '.join(pages), file=f)
+          PYTHON
+      - name: Verify public routes, private files and content without following redirects
+        env:
+          BYPASS: ${{ secrets.VISFURN_PREVIEW_BYPASS_SECRET_V2 }}
         run: |
-          H=(); [ -n "$BYPASS" ] && H=(-H "x-vercel-protection-bypass: $BYPASS")
+          set -euo pipefail
+          # Keep the previous credential name retired, including on historical workflow runs.
+          if [[ -z "$BYPASS" || "$BYPASS" == *[[:space:]]* ]]; then
+            echo '::error::BLOCKED VISFURN preview credential (V2) missing or malformed'
+            exit 1
+          fi
+          [[ "$BASE" =~ ^https://visfurn-wood-door-site-[a-z0-9-]+-mike123-s-projects\.vercel\.app$ ]] || exit 1
+          echo 'VISFURN preview credential (V2) configured'
+          export -n BYPASS
+          failed=0
+          for p in $PAGES $FILES $PRIVATE; do
+            output="$RUNNER_TEMP/preview${p//\//_}"
+            # Only emit a fixed category, never a redirect URL, path, query, cookie or header.
+            result=$(printf 'x-vercel-protection-bypass: %s\n' "$BYPASS" | \
+              curl -q -sS --proto '=https' --connect-timeout 15 --max-time 30 -H @- \
+              -o "$output" -w '%{http_code}\n%{redirect_url}' "$BASE$p" | python3 -c '
+          import os, sys
+          from urllib.parse import urlsplit
+          code, _, raw = sys.stdin.read().partition("\n")
+          category = "none"
+          if code.startswith("3"):
+              category = "unknown"
+              try:
+                  dst = urlsplit(raw)
+                  if dst.scheme == "https" and dst.netloc == urlsplit(os.environ["BASE"]).netloc:
+                      category = "same-origin"
+                  elif dst.scheme == "https" and dst.netloc == "vercel.com":
+                      category = "vercel-auth" if dst.path.split("/")[1:2] in (["sso-api"], ["login"]) else "vercel-other"
+                  elif dst.hostname:
+                      category = "external"
+              except ValueError:
+                  pass
+          print(code, category)
+          ')
+            read -r code category <<< "$result"
+            echo "$p status=$code redirect=$category" | tee -a out/status.txt
+            if [[ $code == 401 || $code == 403 || $code == 3?? ]]; then
+              echo "::error::BLOCKED $p HTTP $code (redirect=$category, access denied or unexpected redirect)"
+              exit 1
+            elif [[ " $PRIVATE " == *" $p "* ]]; then
+              [[ $code == 404 || $code == 410 ]] || { echo "::error::EXPOSURE $p"; failed=1; }
+            elif [[ $code != 200 ]]; then
+              failed=1
+            fi
+          done
           check() {
-            if curl -sS "${H[@]}" --connect-timeout 15 --max-time 30 "$BASE$1" | grep -Eq "$2"; then
+            if grep -Eq "$2" "$RUNNER_TEMP/preview${1//\//_}"; then
               echo "CHECK $3 = PASS" | tee -a out/status.txt
             else
               echo "CHECK $3 = FAIL" | tee -a out/status.txt
+              failed=1
             fi
           }
           check /solutions/door-schedule-quotation "hreflang=[\"']es" "solutions_hreflang_es"
@@ -43,57 +103,98 @@ jobs:
           check /contact "gclid" "contact_gclid_markup"
           check /sitemap.xml "/es/puertas-para-proyectos" "sitemap_es_url"
           check /llms.txt "puertas-para-proyectos" "llms_es_url"
+          test "$failed" = 0
       - name: Hospital doors preview acceptance
         run: |
           set -euo pipefail
-          H=(); [ -n "$BYPASS" ] && H=(-H "x-vercel-protection-bypass: $BYPASS")
+          cd "$RUNNER_TEMP"
           check_page() {
-            local path="$1" marker="$2" output="out/$(echo "$1" | tr '/' '_').html"
-            local code
-            code=$(curl -sS -L --connect-timeout 15 --max-time 30 "${H[@]}" -o "$output" -w '%{http_code}' "$BASE$path")
-            echo "$path status=$code" | tee -a out/status.txt
-            test "$code" = 200
-            grep -Fq "$marker" "$output"
+            grep -Fq "$2" "preview${1//\//_}"
           }
           check_page /products/hospital-doors '<h1>Hospital Doors for Healthcare Projects</h1>'
           check_page /products/hospital-doors/modern-laboratory-door '<h1 id="lab-title">Double Swing Laboratory Door for Healthcare Projects</h1>'
-          grep -Fq '<strong>Quote by specification</strong>' out/_products_hospital-doors_modern-laboratory-door.html
+          grep -Fq '<strong>Quote by specification</strong>' preview_products_hospital-doors_modern-laboratory-door
           check_page /products/hospital-doors/automatic-hermetic-sliding-door '<h1 class="vf-h1">Automatic Sliding Door for Clinical Openings</h1>'
-          grep -Fq 'href="/products/hospital-doors/automatic-hermetic-sliding-door"' out/_products_hospital-doors.html
-          grep -Fq 'href="/products/hospital-doors/modern-laboratory-door"' out/_products_hospital-doors.html
-          grep -Fq 'rel="canonical" href="https://www.visfurn.com/products/hospital-doors/automatic-hermetic-sliding-door"' out/_products_hospital-doors_automatic-hermetic-sliding-door.html
-          grep -Fq 'href="/contact#quote-form"' out/_products_hospital-doors_automatic-hermetic-sliding-door.html
-          for asset in /assets/images/products/hospital-doors/responsive/automatic-hermetic-sliding-door-front-1200.webp /assets/styles-v3-pdp-fix.css; do
-            code=$(curl -sS -L --connect-timeout 15 --max-time 30 "${H[@]}" -o /dev/null -w '%{http_code}' "$BASE$asset")
-            echo "$asset status=$code" | tee -a out/status.txt
-            test "$code" = 200
-          done
-      - name: Screenshots and attribution (authenticated headers)
+          grep -Fq 'href="/products/hospital-doors/automatic-hermetic-sliding-door"' preview_products_hospital-doors
+          grep -Fq 'href="/products/hospital-doors/modern-laboratory-door"' preview_products_hospital-doors
+          python3 - <<'PYTHON'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Canonicals(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  if tag == 'link' and 'canonical' in dict(attrs).get('rel', '').split():
+                      urls.append(dict(attrs).get('href'))
+          urls = []
+          Canonicals().feed(Path('preview_products_hospital-doors_automatic-hermetic-sliding-door').read_text())
+          if urls != ['https://www.visfurn.com/products/hospital-doors/automatic-hermetic-sliding-door']:
+              raise SystemExit("Missing, duplicate or invalid hospital-door canonical")
+          PYTHON
+          grep -Fq 'href="/contact#quote-form"' preview_products_hospital-doors_automatic-hermetic-sliding-door
+      - name: Install browser without preview credentials
         run: |
           cd "$RUNNER_TEMP" && npm init -y >/dev/null && npm i --silent $PW
           npx playwright install --with-deps chromium
+      - name: Same-origin screenshots and mock attribution
+        env:
+          BYPASS: ${{ secrets.VISFURN_PREVIEW_BYPASS_SECRET_V2 }}
+        run: |
+          cd "$RUNNER_TEMP"
           cat > acceptance.js <<'EOF2'
           const { chromium, devices } = require('playwright');
           const path = require('path');
           (async () => {
+            const base = process.env.BASE;
+            const bypass = process.env.BYPASS;
+            delete process.env.BYPASS;
+            if (!bypass || /\s/.test(bypass) ||
+                !/^https:\/\/visfurn-wood-door-site-[a-z0-9-]+-mike123-s-projects\.vercel\.app$/.test(base)) {
+              throw new Error('Preview access configuration unavailable');
+            }
             const b = await chromium.launch();
-            const headers = process.env.BYPASS ? { 'x-vercel-protection-bypass': process.env.BYPASS } : {};
-            for (const [name, options] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['mobile', devices['Pixel 5']]]) {
-              const context = await b.newContext({ ...options, extraHTTPHeaders: headers });
+            async function isolated(options = {}) {
+              const context = await b.newContext({ ...options, serviceWorkers: 'block' });
+              await context.route('**/*', async route => {
+                const req = route.request();
+                if (new URL(req.url()).origin !== base || !['GET', 'HEAD'].includes(req.method())) {
+                  return route.abort();
+                }
+                const headers = { ...req.headers() };
+                const key = 'x-vercel-protection-bypass';
+                for (const name of Object.keys(headers)) {
+                  if (name.toLowerCase() === key) delete headers[name];
+                }
+                headers[key] = bypass;
+                try {
+                  const response = await route.fetch({ headers, maxRedirects: 0 });
+                  if (response.status() >= 300 && response.status() < 400) return route.abort();
+                  await route.fulfill({ response });
+                } catch {
+                  await route.abort().catch(() => {});
+                }
+              });
+              return context;
+            }
+            async function visit(page, p) {
+              const response = await page.goto(base + p, { waitUntil: 'networkidle' });
+              if (response?.status() !== 200 || response.request().redirectedFrom() ||
+                  page.url() !== base + p) throw new Error('BLOCKED or unexpected destination: ' + p);
+            }
+            for (const [name, options] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['mobile', { ...devices['Pixel 5'], viewport: { width: 390, height: 844 } }]]) {
+              const context = await isolated(options);
               const page = await context.newPage();
               for (const p of process.env.PAGES.split(/\s+/)) {
-                await page.goto(process.env.BASE + p, { waitUntil: 'networkidle' });
+                await visit(page, p);
                 await page.screenshot({ path: path.join(process.env.GITHUB_WORKSPACE, 'out', name + p.replaceAll('/', '_') + '.png'), fullPage: true });
               }
               await context.close();
             }
-            const context = await b.newContext({ extraHTTPHeaders: headers });
+            const context = await isolated();
             const page = await context.newPage();
-            await page.goto(process.env.BASE + '/contact?gclid=TESTGCLID123', { waitUntil: 'networkidle' });
+            await visit(page, '/contact?gclid=TESTGCLID123');
             const values = await page.$$eval('input', els => els.filter(e => /gclid/i.test(e.name + ' ' + e.id)).map(e => e.value));
-            console.log('GCLID_FIELDS ' + (values.length ? values.join(' ') : 'NONE'));
+            if (!values.includes('TESTGCLID123')) throw new Error('Missing mock GCLID');
             await b.close();
-          })().catch(error => { console.error(error.message); process.exit(1); });
+          })().catch(() => { console.error('BLOCKED preview browser or attribution check failed'); process.exit(1); });
           EOF2
           node acceptance.js
       - uses: actions/upload-artifact@v4

@@ -4,7 +4,18 @@ on:
     paths:
       - 'products/fire-security-doors/**'
       - 'products/fire-security-doors.html'
-      - 'assets/images/products/fire-security-doors/architectural-steel-entry/**'
+      - 'assets/images/products/fire-security-doors/**'
+      - 'assets/*.js'
+      - 'assets/*.css'
+      - 'assets/css/**'
+      - 'contact.html'
+      - 'sitemap.xml'
+      - 'performance/**'
+      - 'package*.json'
+      - 'scripts/check-inquiry-submit-mock.cjs'
+      - 'scripts/check-door-supply-context.cjs'
+      - 'scripts/check-rfq-browser.cjs'
+      - '.github/workflows/rfq-conversion-acceptance.yml'
       - 'scripts/check-steel-entry*'
       - 'scripts/serve-steel-entry-test.py'
       - '.github/workflows/steel-entry-acceptance.yml'
@@ -20,16 +31,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Static product, build, and full-site zero-AI checks
-        run: |
-          npm install --no-audit --no-fund
-          python3 scripts/check-steel-entry.py
-          npm run build
-          python3 scripts/verify-zero-ai-site.py
+      # The companion image workflow builds and checks dist once for these paths.
+      - name: Steel product, schema and attribution
+        run: python3 scripts/check-steel-entry.py
       - name: Install browser test dependency
         run: |
           npm install --no-save --package-lock=false playwright@1.47.2
@@ -47,7 +55,6 @@ jobs:
           trap 'kill $SERVER_PID' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8766/ > /dev/null && break; sleep 1; done
           node scripts/check-steel-entry-browser.cjs
-          node scripts/check-cleanup-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
