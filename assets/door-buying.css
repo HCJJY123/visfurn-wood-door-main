@@ -1,0 +1,41 @@
+.vf-buy, .vf-buy-nav { width:min(1120px,calc(100% - 48px)); margin:clamp(36px,5vw,72px) auto; color:#2e231b; line-height:1.65; font-size:17px; text-align:left; overflow-wrap:anywhere }
+.vf-buy *,.vf-buy-nav * { box-sizing:border-box }
+.vf-buy .buy-head { display:grid; grid-template-columns:1.1fr 1fr; align-items:center; gap:clamp(28px,4vw,64px); margin-block:26px 40px }
+.vf-buy nav,.vf-buy figcaption,.vf-buy .buy-tag { font-size:14px; line-height:1.5; color:#665849 }
+.vf-buy .buy-tag { color:#864421; font-weight:750; letter-spacing:.12em; text-transform:uppercase }
+.vf-buy h1,.vf-buy h2,.vf-buy-nav h2 { color:#302214; letter-spacing:-.025em; font-weight:650; line-height:1.12; text-wrap:balance; margin:0 }
+.vf-buy h1 { font-size:clamp(34px,4vw,58px); margin-block:12px 20px }
+.vf-buy h2,.vf-buy-nav h2 { font-size:clamp(25px,3vw,34px); margin-block:0 18px }
+.vf-buy p,.vf-buy-nav p { margin:12px 0 18px; color:#504638; max-width:80ch; line-height:1.7; font-size:inherit }
+.vf-buy figure { margin:0 }
+.vf-buy figure img { width:100%; height:auto; max-height:432px; object-fit:cover; object-position:50% 72%; display:block; border-radius:5px }
+.vf-buy figure figcaption { margin-top:10px }
+.vf-buy section,.vf-buy-nav { border-top:1px solid #d9cfbe; padding-top:32px; margin-block:46px; scroll-margin-top:125px }
+.vf-buy section { max-width:930px; margin-inline:auto }
+.vf-buy a,.vf-buy-nav a { color:#80401f; font-weight:650; text-decoration:underline; text-underline-offset:.2em }
+.vf-buy .buy-btn { display:inline-block; padding:14px 21px; background:#693b24; color:#fff; border-radius:4px; text-decoration:none; line-height:1.35 }
+.vf-buy .buy-btn:hover { background:#442718 }
+.vf-buy .buy-actions,.vf-buy-nav div { display:flex; gap:14px 23px; flex-wrap:wrap; align-items:center; margin-top:22px }
+.vf-buy table { width:100%; margin:18px 0 24px; text-align:left; border-collapse:collapse; table-layout:fixed; font-size:16px; line-height:1.55 }
+.vf-buy caption { text-align:left; color:#594932; padding:0 0 10px; font-weight:600 }
+.vf-buy :is(td,th) { padding:15px; vertical-align:top; border-bottom:1px solid #dccfbd; text-align:left; overflow-wrap:anywhere; white-space:normal }
+.vf-buy th:first-child { width:26% }
+.vf-buy tbody th { font-weight:650; color:#4c3829 }
+.vf-buy thead th { color:white; background:#503526 }
+.vf-buy tbody tr:nth-child(even) { background:#f6f1eb }
+.vf-buy details { padding-block:16px; border-top:1px solid #dbd2c3 }
+.vf-buy summary { font-size:1.05em; font-weight:650; cursor:pointer }
+.vf-buy .buy-panel { background:#f4ebdf; padding:clamp(20px,3vw,38px); border:0 }
+.vf-buy .buy-inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+.vf-buy label { font-size:15px; color:#4d3927; font-weight:650 }
+.vf-buy input { display:block; margin-top:5px; width:100%; min-width:0; font:inherit; font-size:17px; color:#2b2019; background:#fff; padding:10px; border:1px solid #aa967d; border-radius:4px }
+.vf-buy output { display:block; padding:16px 0 0; font-size:1.15em; font-weight:700 }
+@media(max-width:760px) {
+ .vf-buy,.vf-buy-nav { width:calc(100% - 36px); font-size:16px; margin-block:28px }
+ .vf-buy .buy-head { grid-template-columns:minmax(0,1fr); gap:24px }
+ .vf-buy figure img { max-height:315px }
+ .vf-buy table { font-size:14px; line-height:1.38 }
+ .vf-buy :is(td,th) { padding:11px 6px }
+ .vf-buy section { margin-block:34px; padding-top:25px }
+ .vf-buy .buy-inputs { grid-template-columns:1fr }
+}
