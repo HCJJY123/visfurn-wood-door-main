@@ -1,0 +1,28 @@
+.editorial-detail .vf-buy-film,
+.editorial-detail .vf-buy-still { margin: 1.5rem auto; max-width: 850px; scroll-margin-top: 116px; }
+.editorial-detail .vf-buy-film video, .editorial-detail .vf-buy-still img {
+  display: block; width: 100%; height: auto; aspect-ratio: 16/9; border-radius: 10px; background: #172d26;
+}
+.editorial-detail .vf-buy-film figcaption, .editorial-detail .vf-buy-still figcaption {
+  font: 400 .95rem/1.55 Arial, sans-serif; color: #46564f; margin-top: .8rem;
+}
+.vf-buy-film figcaption strong { display: block; color: #19362a; margin-bottom: .25rem; }
+.editorial-detail .vf-buy-table { margin: 1.25rem 0; width: 100%; overflow-x: auto; }
+.editorial-detail .vf-buy-table table { border-collapse: collapse; width: 100%; min-width: 0; font-size: 1rem; line-height: 1.5; }
+.editorial-detail .vf-buy-table :is(th,td) { text-align: left; vertical-align: top; padding: .9rem; border: 1px solid #d4ded7; }
+.editorial-detail .vf-buy-table th { background: #edf3ef; color: #19362a; }
+.editorial-detail .vf-buy-table thead th { background: #1a3a30; color: white; }
+.editorial-detail .vf-buy-example { padding: 1rem 1.3rem; border-left: 3px solid #927142; background: #f7f5ef; margin: 1rem 0; }
+.editorial-detail .vf-buy-example p { margin: .35rem 0; }
+.editorial-detail.vf-buy-core { min-width: 0; }
+.vf-buy-core .editorial-section { scroll-margin-top: 116px; }
+.vf-buy-core h3 { margin: 1.6rem 0 .4rem; }
+.vf-buy-core .button { white-space: normal; max-width: 100%; }
+@media (max-width: 700px) {
+  .vf-buy-core .editorial-detail-header h1 { font-size: clamp(1.8rem,7vw,2.4rem); overflow-wrap: anywhere; }
+  .editorial-detail .vf-buy-table :is(table, tbody, tr, th, td) { display: block; width: 100%; box-sizing: border-box; }
+  .editorial-detail .vf-buy-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .editorial-detail .vf-buy-table tr { margin-bottom: .85rem; }
+  .editorial-detail .vf-buy-table td { border-top: 0; }
+  .editorial-detail .vf-buy-table td::before { content: attr(data-label); display: block; font-weight: bold; color: #19362a; }
+}
