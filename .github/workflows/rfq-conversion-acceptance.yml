@@ -3,15 +3,27 @@ name: RFQ & Zero-AI Joint Acceptance
 on:
   pull_request:
     paths:
-      - 'assets/main.js'
-      - 'assets/whatsapp-inquiry-20261112.js'
-      - 'assets/css/conversion-funnel.css'
-      - 'contact.html'
-      - 'scripts/check-inquiry-submit-mock.cjs'
-      - 'scripts/check-door-supply-context.cjs'
-      - 'scripts/check-rfq-browser.cjs'
+      - '**/*.html'
+      - 'assets/**'
+      - 'images/**'
+      - 'factory-media/**'
+      - 'performance/**'
+      - 'package*.json'
+      - 'sitemap.xml'
+      - '.vercelignore'
+      - 'scripts/check-*.cjs'
+      - 'scripts/check-steel-entry.py'
+      - 'scripts/serve-steel-entry-test.py'
+      - 'scripts/image-digests.json'
+      - 'scripts/verify-zero-ai-site.py'
+      - 'docs/image-review-body-20261210/**'
       - '.github/workflows/rfq-conversion-acceptance.yml'
+      - '.github/workflows/steel-entry-acceptance.yml'
   workflow_dispatch:
+
+concurrency:
+  group: image-rfq-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -24,38 +36,69 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install dependencies, run RFQ static/mock checks, build dist, and run zero-AI + 24-SKU assertions
+      - name: Select RFQ and browser regression checks
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          rfq=yes
+          browser=yes
+          if [[ -n "$BASE_SHA" && -n "$HEAD_SHA" ]]; then
+            if git diff --quiet "$BASE_SHA...$HEAD_SHA" -- contact.html products assets/main.js \
+              'assets/whatsapp-inquiry*.js' 'assets/*.css' assets/css performance 'package*.json' \
+              scripts/check-inquiry-submit-mock.cjs scripts/check-door-supply-context.cjs \
+              scripts/check-rfq-browser.cjs .github/workflows/rfq-conversion-acceptance.yml; then
+              rfq=no
+            fi
+            if [[ "$rfq" == no ]] && git diff --quiet "$BASE_SHA...$HEAD_SHA" -- assets images factory-media \
+              scripts/check-cleanup-browser.cjs 'scripts/check-steel-entry*' scripts/serve-steel-entry-test.py \
+              .github/workflows/steel-entry-acceptance.yml; then
+              browser=no
+            fi
+          fi
+          printf 'RUN_RFQ=%s\nRUN_BROWSER=%s\n' "$rfq" "$browser" >> "$GITHUB_ENV"
+      - name: Build candidate and validate current pages, images and SKU modules
         run: |
           npm install --no-audit --no-fund
+          npm run build
+          python3 scripts/verify-zero-ai-site.py --require-dist --write-reports
+      - name: RFQ syntax and mock-only checks
+        if: env.RUN_RFQ == 'yes'
+        run: |
           node --check assets/main.js
           node --check assets/whatsapp-inquiry-20261112.js
           node scripts/check-inquiry-submit-mock.cjs
           node scripts/check-door-supply-context.cjs
-          python3 scripts/check-steel-entry.py
-          npm run build
-          python3 scripts/verify-zero-ai-site.py
-      - name: Install Playwright Chromium for joint real-browser acceptance
+      - name: Browser regression on built output
+        if: env.RUN_BROWSER == 'yes'
         run: |
           npm install --no-save --package-lock=false playwright@1.47.2
           npx playwright install chromium
-      - name: Run joint headless Chromium acceptance (Steel Entry + 26 Cleanup + 10 RFQ PC/Mobile checks)
+          node scripts/check-cleanup-browser.cjs
+      - name: Desktop and mobile mock RFQ
+        if: env.RUN_RFQ == 'yes'
+        run: node scripts/check-rfq-browser.cjs
+      - name: Include steel checks in a manual full run
+        if: github.event_name == 'workflow_dispatch'
         run: |
-          mkdir -p out
+          python3 scripts/check-steel-entry.py
           python3 scripts/serve-steel-entry-test.py > out/server.log 2>&1 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8766/ > /dev/null && break; sleep 1; done
           node scripts/check-steel-entry-browser.cjs
-          node scripts/check-cleanup-browser.cjs
-          node scripts/check-rfq-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: joint-rfq-and-zero-ai-acceptance-evidence
           path: |
+            out/image-review/
+            out/visfurn-steel-*
             out/cleanup-browser-report.json
             out/rfq-browser-report.json
             out/cleanup-*.png

@@ -1,3 +1,5 @@
+> **历史归档，禁止执行。** 旧提示词仅用于追溯。VISFURN 禁止新增 AI 图或仿制竞品，现行要求见 [AGENTS.md](../AGENTS.md)。
+
 # Visfurn modern prehung WPC door — image prompts
 
 Generated with built-in image generation from the competitor photograph, then the approved main illustration. Images are design illustrations, not factory or completed-project evidence. Only color, composition, setting and line layout were changed; no competitor logo appears.

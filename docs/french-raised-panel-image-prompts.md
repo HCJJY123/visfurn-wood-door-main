@@ -1,3 +1,5 @@
+> **历史归档，禁止执行。** 旧提示词仅用于追溯。VISFURN 禁止新增 AI 图或仿制竞品，现行要求见 [AGENTS.md](../AGENTS.md)。
+
 # Visfurn French raised-panel wooden door — image prompts
 
 Generated with built-in image generation. Main photo uses competitor image as design reference; detail and application use the generated main as consistent design reference. Changed ivory tone, moulding ornaments, handle, setting and composition. Images are design illustrations, not production samples or project evidence.
