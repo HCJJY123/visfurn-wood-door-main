@@ -18,6 +18,15 @@
     pt: '/br/portas-internas-de-madeira-sob-medida',
     ru: '/ru/mezhkomnatnye-dveri'
   };
+  // Other pages keep their original regional topic links.
+  if (location.pathname === '/') {
+    localeOptions.splice(1, 0, ['en-US', 'English (US)']);
+    for (const [code] of localeOptions) {
+      const lang = ({pt: 'pt-BR', mn: 'mn-MN'})[code] || code;
+      const alternate = document.head.querySelector('link[rel="alternate"][hreflang="' + lang + '"]');
+      if (alternate) localeLandingRoutes[code] = new URL(alternate.href).pathname;
+    }
+  }
   const currentLocale = (document.documentElement.dataset.vfPageLocale || document.documentElement.lang || 'en').split('-')[0].toLowerCase();
   window.visfurnSetupLanguageMenu = () => {
     if (document.querySelector('.vf-language-switcher')) return;
