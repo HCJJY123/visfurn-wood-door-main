@@ -6,7 +6,7 @@ permissions:
 jobs:
   accept:
     if: github.event.deployment_status.state == 'success' && startsWith(github.event.deployment_status.environment_url, 'https://visfurn-wood-door-site-') && endsWith(github.event.deployment_status.environment_url, '-mike123-s-projects.vercel.app')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       BASE: ${{ github.event.deployment_status.environment_url }}
       PAGES: "/es/puertas-para-proyectos /solutions/door-schedule-quotation /contact / /products/interior-doors/white-moulded-solid-wood /products/hospital-doors /products/hospital-doors/modern-laboratory-door /products/hospital-doors/automatic-hermetic-sliding-door"
