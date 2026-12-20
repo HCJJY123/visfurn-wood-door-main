@@ -42,21 +42,23 @@ jobs:
           PYTHON
       - name: Verify public routes, private files and content without following redirects
         env:
-          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          BYPASS: ${{ secrets.VISFURN_PREVIEW_BYPASS_SECRET_V2 }}
         run: |
           set -euo pipefail
-          H=()
-          if [[ -n "$BYPASS" ]]; then
-            H=(-H "x-vercel-protection-bypass: $BYPASS")
-            echo 'Preview credential configured for this run'
-          else
-            echo 'Preview credential unavailable for this run'
+          # Keep the previous credential name retired, including on historical workflow runs.
+          if [[ -z "$BYPASS" || "$BYPASS" == *[[:space:]]* ]]; then
+            echo '::error::BLOCKED VISFURN preview credential (V2) missing or malformed'
+            exit 1
           fi
+          [[ "$BASE" =~ ^https://visfurn-wood-door-site-[a-z0-9-]+-mike123-s-projects\.vercel\.app$ ]] || exit 1
+          echo 'VISFURN preview credential (V2) configured'
+          export -n BYPASS
           failed=0
           for p in $PAGES $FILES $PRIVATE; do
             output="$RUNNER_TEMP/preview${p//\//_}"
             # Only emit a fixed category, never a redirect URL, path, query, cookie or header.
-            result=$(curl -q -sS --proto '=https' --connect-timeout 15 --max-time 30 "${H[@]}" \
+            result=$(printf 'x-vercel-protection-bypass: %s\n' "$BYPASS" | \
+              curl -q -sS --proto '=https' --connect-timeout 15 --max-time 30 -H @- \
               -o "$output" -w '%{http_code}\n%{redirect_url}' "$BASE$p" | python3 -c '
           import os, sys
           from urllib.parse import urlsplit
@@ -134,7 +136,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Same-origin screenshots and mock attribution
         env:
-          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          BYPASS: ${{ secrets.VISFURN_PREVIEW_BYPASS_SECRET_V2 }}
         run: |
           cd "$RUNNER_TEMP"
           cat > acceptance.js <<'EOF2'
@@ -144,6 +146,10 @@ jobs:
             const base = process.env.BASE;
             const bypass = process.env.BYPASS;
             delete process.env.BYPASS;
+            if (!bypass || /\s/.test(bypass) ||
+                !/^https:\/\/visfurn-wood-door-site-[a-z0-9-]+-mike123-s-projects\.vercel\.app$/.test(base)) {
+              throw new Error('Preview access configuration unavailable');
+            }
             const b = await chromium.launch();
             async function isolated(options = {}) {
               const context = await b.newContext({ ...options, serviceWorkers: 'block' });
@@ -153,10 +159,18 @@ jobs:
                   return route.abort();
                 }
                 const headers = { ...req.headers() };
-                if (bypass) headers['x-vercel-protection-bypass'] = bypass;
-                const response = await route.fetch({ headers, maxRedirects: 0 });
-                // A browser redirect, if any, must pass this same check again.
-                await route.fulfill({ response });
+                const key = 'x-vercel-protection-bypass';
+                for (const name of Object.keys(headers)) {
+                  if (name.toLowerCase() === key) delete headers[name];
+                }
+                headers[key] = bypass;
+                try {
+                  const response = await route.fetch({ headers, maxRedirects: 0 });
+                  if (response.status() >= 300 && response.status() < 400) return route.abort();
+                  await route.fulfill({ response });
+                } catch {
+                  await route.abort().catch(() => {});
+                }
               });
               return context;
             }
@@ -180,7 +194,7 @@ jobs:
             const values = await page.$$eval('input', els => els.filter(e => /gclid/i.test(e.name + ' ' + e.id)).map(e => e.value));
             if (!values.includes('TESTGCLID123')) throw new Error('Missing mock GCLID');
             await b.close();
-          })().catch(error => { console.error(error.message); process.exit(1); });
+          })().catch(() => { console.error('BLOCKED preview browser or attribution check failed'); process.exit(1); });
           EOF2
           node acceptance.js
       - uses: actions/upload-artifact@v4
