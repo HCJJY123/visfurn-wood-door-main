@@ -2,7 +2,7 @@
 /**
  * Independent Playwright runtime acceptance for VISFURN full-site AI image cleanup (OPS-20261212-001).
  * Serves built dist/ locally on 127.0.0.1, blocks all external requests, and checks PC (1440x900)
- * and Mobile (390x844) across representative cleaned pages:
+ * and Mobile (390x844) across the core sample and changed public HTML:
  *   - HTTP 200 on every page
  *   - 0 failed/404 local subresources (including /_media/v1/ & /assets/)
  *   - 0 broken/undecoded visible <img> elements (complete && naturalWidth > 0)
@@ -72,6 +72,43 @@ const ROUTES = [
   { name: 'es-projects', path: '/es/puertas-para-proyectos' },
 ];
 
+// Add every changed public page to both viewports. Keep stricter checks on core routes.
+function includeChangedPages(file) {
+  const skip = new Set(['node_modules', 'dist', '_media', 'screenshots', 'deliveries', 'docs', 'scripts', 'performance', 'src']);
+  const names = fs.readFileSync(file, 'utf8').split('\0').filter(Boolean);
+  for (const name of names) {
+    const parts = name.split('/');
+    if (parts[0] === 'source' || parts.some(p => p.startsWith('.') || skip.has(p))) continue;
+    if (!/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.html$/.test(name)) {
+      throw new Error('Unsupported public HTML route. Review its URL mapping before release.');
+    }
+    const dest = path.join(DIST, name);
+    if (!fs.existsSync(dest) || !fs.lstatSync(dest).isFile()) throw new Error('Missing built HTML: ' + name);
+    const url = ('/' + name.slice(0, -5)).replace(/\/index$/, '') || '/';
+    if (/^google[a-f0-9]+\.html$/.test(name)) {
+      const expected = 'google-site-verification: ' + name;
+      if (fs.readFileSync(dest, 'utf8').trim() !== expected) throw new Error('Invalid verification file');
+      continue;
+    }
+    let target = url;
+    if (url === '/blog/door-certifications-by-market') {
+      target = '/resources/standards-documentation';
+      const { redirects } = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+      if (!redirects.some(r => r.source === url && r.destination === target && r.permanent) ||
+          !fs.readFileSync(dest, 'utf8').includes('content="0;url=' + target + '"')) {
+        throw new Error('Legacy standards redirect changed. Check the source and destination.');
+      }
+    }
+    let item = ROUTES.find(r => r.path === target);
+    if (!item) {
+      item = { name: 'changed-' + ROUTES.length, path: target };
+      ROUTES.push(item);
+    }
+    item.changed = true;
+  }
+}
+if (process.env.CHANGED_HTML_FILE) includeChangedPages(process.env.CHANGED_HTML_FILE);
+
 const VIEWPORTS = [
   { name: 'desktop-1440', width: 1440, height: 900 },
   { name: 'mobile-390', width: 390, height: 844 },
@@ -87,10 +124,11 @@ const VIEWPORTS = [
 
   try {
     for (const vp of VIEWPORTS) {
-      const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+      const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: vp.width, height: vp.height } });
       await context.route('**/*', (route) => {
         const u = route.request().url();
-        if (u.startsWith(base) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
+        if (u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
+        if (new URL(u).origin === base && ['GET', 'HEAD'].includes(route.request().method())) return route.continue();
         return route.abort();
       });
       const page = await context.newPage();
@@ -143,6 +181,8 @@ const VIEWPORTS = [
             .filter((el) => !el.querySelector('img') && !el.querySelector('.vf-spec-card-panel') && el.textContent.trim().length === 0)
             .map((el) => el.className);
           return {
+            hasContact: [...document.links].some(link =>
+              link.origin === location.origin && link.pathname === '/contact'),
             imgTotal: imgs.length,
             brokenImgs: broken,
             clientWidth: document.documentElement.clientWidth,
@@ -162,6 +202,8 @@ const VIEWPORTS = [
         const row = {
           viewport: vp.name,
           route: item.path,
+          changed: !!item.changed,
+          hasContact: metrics.hasContact,
           status: resp ? resp.status() : 0,
           imgTotal: metrics.imgTotal,
           brokenImgs: metrics.brokenImgs,
@@ -174,6 +216,8 @@ const VIEWPORTS = [
         };
         results.push(row);
 
+        if (page.url() !== base + item.path) failures.push(vp.name + ' ' + item.path + ': unexpected navigation');
+        if (item.changed && !row.hasContact) failures.push(vp.name + ' ' + item.path + ': missing contact link');
         if (row.status !== 200) failures.push(`${vp.name} ${item.path}: status=${row.status}`);
         if (row.brokenImgs.length) failures.push(`${vp.name} ${item.path}: brokenImgs=${row.brokenImgs.join(',')}`);
         if (row.failedLocal.length) failures.push(`${vp.name} ${item.path}: failedLocal=${row.failedLocal.join(',')}`);

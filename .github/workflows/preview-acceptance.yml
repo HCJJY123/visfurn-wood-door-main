@@ -45,14 +45,41 @@ jobs:
           BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
           set -euo pipefail
-          H=(); [ -n "$BYPASS" ] && H=(-H "x-vercel-protection-bypass: $BYPASS")
+          H=()
+          if [[ -n "$BYPASS" ]]; then
+            H=(-H "x-vercel-protection-bypass: $BYPASS")
+            echo 'Preview credential configured for this run'
+          else
+            echo 'Preview credential unavailable for this run'
+          fi
           failed=0
           for p in $PAGES $FILES $PRIVATE; do
             output="$RUNNER_TEMP/preview${p//\//_}"
-            code=$(curl -sS --connect-timeout 15 --max-time 30 "${H[@]}" -o "$output" -w '%{http_code}' "$BASE$p")
-            echo "$p status=$code" | tee -a out/status.txt
+            # Only emit a fixed category, never a redirect URL, path, query, cookie or header.
+            result=$(curl -q -sS --proto '=https' --connect-timeout 15 --max-time 30 "${H[@]}" \
+              -o "$output" -w '%{http_code}\n%{redirect_url}' "$BASE$p" | python3 -c '
+          import os, sys
+          from urllib.parse import urlsplit
+          code, _, raw = sys.stdin.read().partition("\n")
+          category = "none"
+          if code.startswith("3"):
+              category = "unknown"
+              try:
+                  dst = urlsplit(raw)
+                  if dst.scheme == "https" and dst.netloc == urlsplit(os.environ["BASE"]).netloc:
+                      category = "same-origin"
+                  elif dst.scheme == "https" and dst.netloc == "vercel.com":
+                      category = "vercel-auth" if dst.path.split("/")[1:2] in (["sso-api"], ["login"]) else "vercel-other"
+                  elif dst.hostname:
+                      category = "external"
+              except ValueError:
+                  pass
+          print(code, category)
+          ')
+            read -r code category <<< "$result"
+            echo "$p status=$code redirect=$category" | tee -a out/status.txt
             if [[ $code == 401 || $code == 403 || $code == 3?? ]]; then
-              echo "::error::BLOCKED $p HTTP $code (access denied or unexpected redirect)"
+              echo "::error::BLOCKED $p HTTP $code (redirect=$category, access denied or unexpected redirect)"
               exit 1
             elif [[ " $PRIVATE " == *" $p "* ]]; then
               [[ $code == 404 || $code == 410 ]] || { echo "::error::EXPOSURE $p"; failed=1; }
