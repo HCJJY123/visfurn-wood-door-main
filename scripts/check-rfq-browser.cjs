@@ -156,6 +156,8 @@ function startDistServer() {
           utm: form.querySelector('input[name="utm_source"]').value,
           gclid: form.querySelector('input[name="gclid"]').value,
           purpose: form.querySelector('select[name="inquiry_purpose"]').value,
+          primaryType: form.querySelector('select[name="door_type_primary"]').value,
+          detailType: form.querySelector('select[name="door_type"]').value,
           inlineRfqCount: document.querySelectorAll('[data-vf-inline-rfq]').length,
         };
       });
@@ -167,6 +169,8 @@ function startDistServer() {
       assert.equal(layout.utm, 'google');
       assert.equal(layout.gclid, 'test123');
       assert.equal(layout.purpose, 'Professional sample review');
+      assert.equal(layout.primaryType, 'WPC Doors');
+      assert.equal(layout.detailType, 'WPC Doors');
       await page.screenshot({ path: path.join(OUT, 'rfq-contact-desktop.png') });
 
       await page.fill('#quote-form input[name="name"]', 'Buyer Test');
@@ -253,6 +257,8 @@ function startDistServer() {
       }));
       assert.ok(mob.overflow <= 2);
       assert.ok(mob.formTop < mob.asideTop);
+      assert.equal(await page.inputValue('#quote-form select[name="door_type_primary"]'), '');
+      assert.equal(await page.locator('#quote-form select[name="door_type_primary"]').evaluate(el=>el.required), false);
       await page.screenshot({ path: path.join(OUT, 'rfq-contact-mobile.png') });
 
       await page.fill('#quote-form input[name="name"]', 'Mobile Buyer');

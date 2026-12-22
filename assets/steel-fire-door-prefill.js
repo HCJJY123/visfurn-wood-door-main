@@ -194,8 +194,19 @@
 
   const projectType = form.querySelector('[name="project_type"]');
   if (projectType && product.projectType && !projectType.value) projectType.value = product.projectType;
-  const doorType = form.querySelector('[name="door_type_primary"], [name="door_type"]');
-  if (doorType && product.doorType && Array.from(doorType.options || []).some(option => option.value === product.doorType)) doorType.value = product.doorType;
+  // Keep the visible category and optional legacy detail in agreement when a product context exists.
+  const primaryType = form.querySelector('[name="door_type_primary"]');
+  const detailType = form.querySelector('[name="door_type"]');
+  const primaryCategory = ({
+    'Exterior Doors': 'Composite / Steel Entrance Doors',
+    'Entrance Doors': 'Composite / Steel Entrance Doors',
+    'Steel Security Doors': 'Fire-Rated / Steel Security Doors'
+  })[product.doorType] || product.doorType;
+  const setIfAvailable = (field, value) => {
+    if (field && value && !field.value && Array.from(field.options || []).some(option => option.value === value)) field.value = value;
+  };
+  setIfAvailable(primaryType, primaryCategory);
+  setIfAvailable(detailType, product.doorType);
 
   const context = document.querySelector('[data-product-context]');
   if (context) {
