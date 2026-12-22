@@ -11,10 +11,10 @@ function run(search, preset={}) {
   const fields={};const handlers={};
   for (const [name,values] of Object.entries(options)) {
     let current=preset[name] || '';
-    fields[name]={ get value(){return current;},set value(v){current=values.includes(v)?v:'';} };
+    fields[name]={ options:values.map(value=>({value})), get value(){return current;},set value(v){current=values.includes(v)?v:'';} };
   }
   for (const name of ['requirements','product_slug','product_name','product_url','source_page']) fields[name]={value:'',setAttribute(){}};
-  const form={querySelector(s){const n=s.match(/name="([^"]+)"/);return n?fields[n[1]]:null;},addEventListener(n,f){handlers[n]=f;}};
+  const form={querySelector(s){for(const selector of s.split(',')){const n=selector.match(/name="([^"]+)"/);if(n&&fields[n[1]])return fields[n[1]];}return null;},addEventListener(n,f){handlers[n]=f;}};
   const context={hidden:true,textContent:''};
   const sandbox={URL,URLSearchParams,Object,document:{querySelector(s){return s==='#quote-form'?form:s==='[data-product-context]'?context:null;}},window:{location:{search},requestAnimationFrame(f){f();},setTimeout(f){f();},addEventListener(){}}};
   vm.createContext(sandbox);
@@ -26,6 +26,7 @@ let f=run('?product=wpc-doors&source_page=%2Fproducts%2Fwpc-doors&supply_scope=l
 assert.equal(f.product_slug.value,'wpc-doors');
 assert.equal(f.source_page.value,'/products/wpc-doors');
 assert.equal(f.door_type.value,'WPC Doors');
+assert.equal(f.door_type_primary.value,'WPC Doors');
 assert.equal(f.supply_scope.value,'Leaf, frame and trim');
 assert.equal(f.inquiry_purpose.value,'Commercial trial review');
 assert.equal(f.finish_state.value,'White finished surface');
@@ -35,7 +36,8 @@ assert.equal(f.supply_scope.value,'Help me compare the scope');
 assert.equal(f.finish_state.value,'White primed for subsequent finishing');
 f=run('?product=interior-doors&supply_scope=__proto__&inquiry_purpose=%3Cscript%3E&finish_state=free-sample');
 assert.equal(f.supply_scope.value,'');assert.equal(f.inquiry_purpose.value,'');assert.equal(f.finish_state.value,'');
-f=run('');assert.equal(f.inquiry_purpose.value,'');assert.equal(f.supply_scope.value,'');
+f=run('');assert.equal(f.inquiry_purpose.value,'');assert.equal(f.supply_scope.value,'');assert.equal(f.door_type_primary.value,'');assert.equal(f.door_type.value,'');
+f=run('?product=exterior-doors');assert.equal(f.door_type_primary.value,'Composite / Steel Entrance Doors');assert.equal(f.door_type.value,'Exterior Doors');
 console.log('PASS: collection attribution, real form options, selected scope/finish/purpose, restored user choices and unknown-parameter rejection');
 
 for (const [slug, category] of [['white-moulded-solid-wood','interior-doors'],['modern-pvc-wooden-door','interior-doors'],['waterproof-wpc-interior-door','wpc-doors'],['flush-woodgrain-wpc-bedroom-door','wpc-doors']]) {
