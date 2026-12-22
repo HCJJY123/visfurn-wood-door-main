@@ -80,6 +80,9 @@ function startDistServer() {
       const version = new URL(scriptURL, base).searchParams.get('v');
       assert.match(version, /^[a-f0-9]{12}$/);
       await page.waitForSelector('link[href*="/assets/css/conversion-funnel.css?v=' + version + '"]', { state:'attached' });
+      const rfq = page.locator('[data-vf-inline-rfq]');
+      assert.equal(await rfq.count(), 1, 'Homepage has one RFQ');
+      assert.equal(await rfq.locator('input[name="name"],input[name="buyer_contact"],input[name="country"],textarea[name="requirements"]').count(), 4);
       const row = page.locator('.vf-floating-actions');
       const buttons = row.locator('a');
       assert.equal(await buttons.count(), 2);
@@ -95,12 +98,13 @@ function startDistServer() {
             assert.deepEqual([wa, quote], [null, null], 'Tablet contacts visible before second viewport');
           } else {
             assert.ok(wa && quote);
-            assert.equal(wa.y, quote.y);
+            assert.equal(wa.x, quote.x);
+            assert.equal(quote.y - (wa.y + wa.height), 12);
             assert.equal(wa.width, quote.width);
             assert.equal(wa.height, quote.height);
             assert.equal(wa.height, 44);
-            assert.equal(wa.x, width - quote.x - quote.width);
-            assert.ok(wa.x + wa.width < quote.x && quote.y + quote.height <= height);
+            assert.equal(wa.x, width - wa.width - 20);
+            assert.ok(wa.y + wa.height < quote.y && quote.y + quote.height <= height);
           }
         }
       }
@@ -108,6 +112,37 @@ function startDistServer() {
       await ctx.close();
     }
 
+
+    // Homepage four-field inquiry uses the same mocked receipt path on desktop and mobile.
+    for (const vp of [{width:1440,height:900},{width:390,height:844}]) {
+      const ctx = await browser.newContext({viewport:vp});
+      const payloads=[];
+      await ctx.route('**/*', route => {
+        const req=route.request(), url=req.url();
+        if (url.startsWith(base + '/') && req.method()==='GET') return route.continue();
+        if (url.includes('formspree.io/f/xoeadjwv') && req.method()==='POST') {
+          payloads.push(JSON.parse(req.postData()||'{}'));
+          return route.fulfill({status:200,contentType:'application/json',body:'{"ok":true}'});
+        }
+        return route.abort();
+      });
+      const page=await ctx.newPage();
+      await page.goto(base+'/',{waitUntil:'networkidle'});
+      const widget=page.locator('[data-vf-inline-rfq]');
+      assert.equal(await widget.count(),1);
+      await widget.locator('[name="name"]').fill('Mock buyer');
+      await widget.locator('[name="buyer_contact"]').fill('buyer@example.com');
+      await widget.locator('[name="country"]').fill('New Zealand');
+      await widget.locator('[name="requirements"]').fill('Door catalogue and model price list');
+      await widget.locator('button[type="submit"]').click();
+      await page.waitForURL('**/quote-request-success',{timeout:5000});
+      assert.equal(payloads.length,1);
+      assert.equal(payloads[0].country,'New Zealand');
+      assert.equal(payloads[0].email,'buyer@example.com');
+      assert.equal(await page.locator('a[href*="visfurn-door-collection-2027.pdf"]').count()>0,true);
+      report.checks.push({test:'homepage_rfq_'+vp.width,status:'PASS'});
+      await ctx.close();
+    }
 
     // 1A. Desktop /contact: B04 real Wuji photos, prefill, B01 403->500 final error & input preservation, then B01 403->200 persistent notice
     {
@@ -166,6 +201,8 @@ function startDistServer() {
       assert.ok(layout.nameTop < 850);
       assert.equal(layout.hasWuji, true);
       assert.equal(layout.inlineRfqCount, 0, 'No duplicate inline RFQ on /contact');
+      assert.equal(await page.locator('.vf-floating-actions .vf-inquiry-float').count(), 0, 'Contact page must not show duplicate floating quotation CTA');
+      assert.equal(await page.locator('#quote-form').evaluate(el=>getComputedStyle(el).scrollMarginTop),'100px');
       assert.equal(layout.utm, 'google');
       assert.equal(layout.gclid, 'test123');
       assert.equal(layout.purpose, 'Professional sample review');
@@ -328,7 +365,7 @@ function startDistServer() {
       assert.equal(info.boxCount, 1);
       assert.equal(info.nestedForms, 0);
       if(vp.name==='mobile') assert.ok(info.boxTop > info.h1Bottom); else assert.ok(info.boxTop < 650);
-      assert.equal(info.title, 'Get Catalog & Price List');
+      assert.equal(info.title, 'Get 2026–2027 Catalog & Price List');
       assert.equal(info.hasCountry, true);
       assert.equal(info.hasQuantity, true);
       await page.screenshot({ path: path.join(OUT, `rfq-wpc-${vp.name}.png`), fullPage: false });

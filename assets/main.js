@@ -682,8 +682,11 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     inquiry.dataset.vfI18n = 'Get Quote';
     inquiry.innerHTML = '<span aria-hidden="true">↗</span><span data-vf-i18n-label data-vf-source-text="Get Quote">' + getTranslation('Get Quote') + '</span>';
     const actions = document.createElement('div');
-    actions.className = 'vf-floating-actions';
-    actions.append(whatsapp, inquiry);
+    const contactPage = /^\/contact(?:\/index\.html|\.html|\/)?$/.test(location.pathname);
+    actions.className = 'vf-floating-actions vf-unified-dock';
+    actions.setAttribute('aria-label', 'Contact VISFURN');
+    actions.append(whatsapp);
+    if (!contactPage) actions.append(inquiry);
     document.body.appendChild(actions);
 
     // Match the compact header in both orientations, including when a trackpad is connected.
@@ -697,7 +700,7 @@ document.querySelectorAll('.faq-question').forEach((question) => {
       const show = window.scrollY >= threshold;
       if (show === visible) return;
       visible = show;
-      actions.hidden = isTablet && !show;
+      actions.hidden = (isTablet || mobile.matches) && !show;
       document.body.classList.toggle('vf-mobile-actions-visible', show);
     };
     const updateLayout = () => {
@@ -882,10 +885,7 @@ document.querySelectorAll('.faq-question').forEach((question) => {
       { label: 'Products', href: '/products', items: [
         ['WPC Doors', '/products/wpc-doors'], ['Interior Wooden Doors', '/products/interior-doors'],
         ['Hotel Doors', '/products/hotel-doors'], ['Hospital Doors', '/products/hospital-doors'], ['School Doors', '/products/school-doors'],
-        ['More Door Categories', '/products'], ['Wooden Doors', '/products/wooden-doors'],
-        ['Exterior Doors', '/products/exterior-doors'], ['Fire & Security Doors', '/products/fire-security-doors'],
-        ['PVC Interior Door', '/products/interior-doors/modern-pvc-wooden-door'],
-        ['Composite Entry Door', '/products/wooden-doors/soundproof-composite-entry-door']
+        ['View All Door Categories', '/products']
       ] },
       { label: 'About Us', href: '/about', items: [
         ['Company Profile', '/about#company-profile'], ['Factory', '/about#factory'],
@@ -895,7 +895,8 @@ document.querySelectorAll('.faq-question').forEach((question) => {
         ['All Projects', '/projects#all-projects'],
         ['Hotel Door Package', '/case-study/mexico-boutique-hotel-moisture-resistant-bathroom-doors'],
         ['Apartment Door Package', '/case-study/philippines-apartment-interior-wpc-door-package-humid-project'],
-        ['Hospital Door Planning', '/case-study/hospital-door-package-specification-planning']
+        ['Hospital Door Planning', '/case-study/hospital-door-package-specification-planning'],
+        ['Saudi Hotel & Apartment Door Planning', '/solutions/saudi-arabia-hotel-apartment-doors']
       ] },
       { label: 'Blogs', href: '/blog', items: [
         ['All Articles', '/blog#all-articles'],
@@ -909,7 +910,7 @@ document.querySelectorAll('.faq-question').forEach((question) => {
         ['Packing & Shipping', '/faq#packing-cbm-shipping']
       ] },
       { label: 'Contact', href: '/contact', items: [
-        ['Contact Visfurn', '/contact'], ['Request a Quote', quoteHref],
+        ['Contact Visfurn', '/contact'], ['Get 2026–2027 Catalog & Price List', quoteHref],
         ['WhatsApp', whatsapp], ['Email', email]
       ] }
     ];
@@ -1202,7 +1203,8 @@ setupFloatingActions();
 
   const pathname = window.location.pathname || '/';
   if (document.querySelector('#quote-form') || document.querySelector('[data-vf-inline-rfq]')) return;
-  if (!pathname.startsWith('/products/') && !/^\/solutions\/saudi-arabia-hotel-apartment-doors(?:\.html)?\/?$/.test(pathname)) return;
+  const isHome = /^\/(?:index\.html)?$/.test(pathname);
+  if (!isHome && !pathname.startsWith('/products/') && !/^\/solutions\/saudi-arabia-hotel-apartment-doors(?:\.html)?\/?$/.test(pathname)) return;
 
   const main = document.querySelector('main');
   if (!main) return;
@@ -1210,8 +1212,8 @@ setupFloatingActions();
   const pageTitle = (h1?.textContent || document.title || 'VISFURN Door Inquiry').trim().slice(0, 120);
   const escapeHtml = (str) => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const pathSegments = pathname.replace(/\/index\.html$|\.html$|\/$/, '').split('/').filter(Boolean);
-  const productSlug = pathSegments[pathSegments.length - 1] || 'products';
-  const contentCluster = pathSegments.length >= 2 ? pathSegments[1] : 'products';
+  const productSlug = pathSegments[pathSegments.length - 1] || 'door-catalog';
+  const contentCluster = isHome ? 'homepage' : pathSegments.length >= 2 ? pathSegments[1] : 'products';
 
   const section = document.createElement('section');
   section.className = 'vf-inline-rfq';
@@ -1234,7 +1236,7 @@ setupFloatingActions();
     <div class="vf-inline-rfq__head">
       <div>
         <p class="vf-inline-rfq__eyebrow">Direct Factory Quotation Desk · Tianjin Visfurn Furniture Co., Ltd.</p>
-        <h2 class="vf-inline-rfq__title" id="vf-inline-rfq-title">Get Catalog &amp; Price List</h2>
+        <h2 class="vf-inline-rfq__title" id="vf-inline-rfq-title">Get 2026–2027 Catalog &amp; Price List</h2>
         <p class="vf-inline-rfq__sub">Tell us what doors you need. We can review the model, pricing and container loading; drawings can follow.</p>
       </div>
     </div>
@@ -1249,7 +1251,7 @@ setupFloatingActions();
       <input type="hidden" name="submission_attempt_id">
       <div class="vf-inline-rfq__hp" aria-hidden="true"><input name="_gotcha" tabindex="-1" autocomplete="off"></div>
       <div class="vf-inline-rfq__actions">
-        <button class="vf-inline-rfq__submit" type="submit">Get Catalog &amp; Price List</button>
+        <button class="vf-inline-rfq__submit" type="submit">Get 2026–2027 Catalog &amp; Price List</button>
         <a class="vf-inline-rfq__wa" href="${buildInlineWaHref()}" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="inline_rfq_whatsapp" data-product-name="${escapeHtml(pageTitle)}">Chat on WhatsApp (+86 188 3027 8977)</a>
       </div>
       <p class="vf-inline-rfq__status" role="status" aria-live="polite">Requests are sent to Rose at rose@visfurn.com.</p>
@@ -1257,7 +1259,7 @@ setupFloatingActions();
   `;
 
   // B03: Mount immediately after the actual hero/grid block containing <h1> (supports both <section> and div.pdp-main-grid layouts).
-  const heroAnchor = h1?.closest('section, .pdp-main-grid, .vf-hero, .hero, .wpc-hero, .pvc-hero, .lab-hero, .brown-hero, .smart-hero')
+  const heroAnchor = (isHome ? main.querySelector('#core-door-lines') : null) || h1?.closest('section, .pdp-main-grid, .vf-hero, .hero, .wpc-hero, .pvc-hero, .lab-hero, .brown-hero, .smart-hero')
     || h1?.closest('main > *')
     || main.querySelector(':scope > section:not(.visfurn-brand-attribution)');
   if (heroAnchor && !heroAnchor.closest('form')) heroAnchor.after(section);
@@ -1334,7 +1336,7 @@ setupFloatingActions();
   inlineForm.addEventListener('focusin', () => {
     if (started) return;
     started = true;
-    track('form_start', { page: pathname, inquiry_path: 'inline_product_rfq' });
+    track('form_start', { page: pathname, inquiry_path: isHome ? 'homepage_rfq' : 'inline_product_rfq' });
   });
 
   inlineForm.addEventListener('submit', async (ev) => {
@@ -1381,7 +1383,7 @@ setupFloatingActions();
       product_url: window.location.href,
       source_page: pathname,
       submission_page: pathname,
-      inquiry_path: 'inline_product_rfq',
+      inquiry_path: isHome ? 'homepage_rfq' : 'inline_product_rfq',
       landing_page: attr.landing_page,
       first_referrer: attr.first_referrer,
       ai_source: attr.ai_source,
@@ -1397,7 +1399,7 @@ setupFloatingActions();
 
     const submissionContext = {
       page: pathname,
-      inquiry_path: 'inline_product_rfq',
+      inquiry_path: isHome ? 'homepage_rfq' : 'inline_product_rfq',
       submission_attempt_id: attemptId,
       landing_page: attr.landing_page,
       first_product_page: attr.first_product_page,
