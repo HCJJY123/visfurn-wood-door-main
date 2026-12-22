@@ -267,13 +267,28 @@ def main():
                 if err:
                     dist_media_decode_failures.append((u, err))
 
-    # 4. Homepage Section 1 byte-for-byte check against base SHA
+    # 4. Homepage Section 1 is byte-for-byte frozen except the owner's exact Dec23
+    # approved public label change. Media, image counts, attributes and all other
+    # markup must remain byte-for-byte identical to the registered baseline.
     orig_idx = git_show_safe(args.base_sha, "index.html")
     curr_idx = (REPO / "index.html").read_text(encoding="utf-8")
     sec_re = re.compile(r'(<section\b[^>]*class="[^"]*hero[^"]*"[^>]*>.*?</section>)', re.S | re.I)
     m1 = sec_re.search(orig_idx or "")
     m2 = sec_re.search(curr_idx)
     sec1_identical = bool(m1 and m2 and m1.group(1) == m2.group(1))
+    old_label = '<p class="illustrative-visual-label">Illustrative planning visual</p>'
+    new_label = '<p class="illustrative-visual-label">Door design inspiration</p>'
+    expected_hero = ""
+    if m1:
+        baseline_hero = m1.group(1)
+        if baseline_hero.count(old_label) == 1 and new_label not in baseline_hero:
+            expected_hero = baseline_hero.replace(old_label, new_label, 1)
+        elif baseline_hero.count(new_label) == 1 and old_label not in baseline_hero:
+            expected_hero = baseline_hero
+    sec1_protected_markup_identical = bool(
+        m2 and expected_hero and m2.group(1) == expected_hero
+        and old_label not in curr_idx
+    )
 
     # No new uses of historical images, even elsewhere on the homepage.
     if orig_idx:
@@ -338,6 +353,7 @@ def main():
         "unregisteredOrChangedImages": len(digest_failures),
         "legacyHeroOnly": True,
         "homeTopBannerByteIdentical": sec1_identical,
+        "homeTopBannerProtectedMarkupIdentical": sec1_protected_markup_identical,
         "original87AiProvenanceResiduals": len(ai_87_hits),
         "formerlyProtected94NonHomeBannerResiduals": len(prot_94_hits),
         "sourceTreeAiResiduals": len(src_residuals),
@@ -365,7 +381,7 @@ def main():
 
     print(json.dumps(summary, indent=2))
     ok = (
-        sec1_identical
+        sec1_protected_markup_identical
         and not digest_failures
         and len(ai_87_hits) == 0
         and len(prot_94_hits) == 0
