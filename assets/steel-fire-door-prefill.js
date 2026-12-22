@@ -3,6 +3,18 @@
   if (!form) return;
 
   const products = {
+    'moulded-panel-wpc-interior-door': {
+      name: 'Moulded-Panel WPC Interior Door', path: '/products/wpc-doors/moulded-panel-wpc-interior-door', context: 'Product selected', doorType: 'WPC Doors',
+      requirements: 'Selected panel profile, finish, door schedule, frame and hardware: '
+    },
+    'modern-grooved-wpc-interior-door': {
+      name: 'Modern Grooved WPC Interior Door Set', path: '/products/wpc-doors/modern-grooved-wpc-interior-door', context: 'Product selected', doorType: 'WPC Doors',
+      requirements: 'Groove design, finish, door schedule, frame and hardware: '
+    },
+    'paint-free-brown-wooden-interior-door': {
+      name: 'Paint-Free Brown Wooden Interior Door for Hotel & Villa Projects', path: '/products/wooden-doors/paint-free-brown-wooden-interior-door', context: 'Product selected', doorType: 'Interior Wooden Doors',
+      requirements: 'Selected finish, opening sizes, quantity, frame and hardware: '
+    },
     "white-moulded-solid-wood": {"name": "White Moulded Interior Door", "path": "/products/interior-doors/white-moulded-solid-wood", "context": "Product selected", "doorType": "Interior Wooden Doors", "requirements": "White moulded interior door; primed or factory-finished requirement: \nSelected core / leaf dimensions / handing: \nFrame profile / finished wall thickness / trim faces: \nHardware supply versus preparation / quantities / destination: "},
     "modern-pvc-wooden-door": {"name": "Modern PVC Wooden Door", "path": "/products/interior-doors/modern-pvc-wooden-door", "context": "Product selected", "doorType": "Interior Wooden Doors", "requirements": "PVC-faced wood-based interior door; film color / grain reference: \nLeaf construction / dimensions / quantities: \nFrame material / wall thickness / trim: \nRoom exposure / hardware supply and preparation / destination: "},
     "waterproof-wpc-interior-door": {"name": "WPC Interior Door for Humid-Area Review", "path": "/products/wpc-doors/waterproof-wpc-interior-door", "context": "Product selected", "doorType": "WPC Doors", "requirements": "WPC humid-area interior door: \nRoom type / humidity, splash and cleaning conditions: \nActual offered leaf section / frame / threshold / finish: \nOpening schedule / wall thickness / hardware / quantities / destination: "},
@@ -19,7 +31,7 @@
       path: '/products/wpc-doors/light-woodgrain-wpc-interior-door',
       context: 'Product selected',
       doorType: 'WPC Doors',
-      requirements: 'Light woodgrain WPC door; reference US$40–78 per set including door leaf and frame, FOB Tianjin Port, China.\nQuantity / door marks: \nLeaf or opening sizes / wall thickness / handing: \nFinish sample / inner-border detail: \nFrame profile / trim / hardware scope to confirm: \nDestination / requested timing: '
+      requirements: 'Light woodgrain WPC door; request a project quotation for leaf and frame scope.\nQuantity / door marks: \nLeaf or opening sizes / wall thickness / handing: \nFinish sample / inner-border detail: \nFrame profile / trim / hardware scope to confirm: \nDestination / requested timing: '
     },
     'taupe-woodgrain-wpc-interior-door': {
       name: "Taupe Woodgrain WPC Door for Modern Residential and Hotel Interiors",
@@ -182,8 +194,8 @@
 
   const projectType = form.querySelector('[name="project_type"]');
   if (projectType && product.projectType && !projectType.value) projectType.value = product.projectType;
-  const doorType = form.querySelector('[name="door_type"]');
-  if (doorType && product.doorType) doorType.value = product.doorType;
+  const doorType = form.querySelector('[name="door_type_primary"], [name="door_type"]');
+  if (doorType && product.doorType && Array.from(doorType.options || []).some(option => option.value === product.doorType)) doorType.value = product.doorType;
 
   const context = document.querySelector('[data-product-context]');
   if (context) {
