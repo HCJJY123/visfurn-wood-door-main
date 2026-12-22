@@ -193,6 +193,29 @@ const setupHomeHeroCarousel = () => {
   startAutoplay();
 };
 
+// Four-field RFQ: validate buyer's preferred contact before creating a submission attempt.
+const parseLeadContact = (raw) => {
+  const value = String(raw || '').trim();
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return { email: value, _replyto: value };
+  const normalized = value.replace(/[\s().-]/g, '');
+  if (/^\+[1-9]\d{6,14}$/.test(normalized)) return { whatsapp: normalized };
+  return null;
+};
+const validateLeadContact = (form) => {
+  const field = form.querySelector('[name="buyer_contact"]');
+  if (!field) return true; // older isolated legacy forms retain their native validation
+  field.setCustomValidity(parseLeadContact(field.value) ? '' : 'Enter a valid email address or WhatsApp number beginning with + and country code.');
+  return Boolean(parseLeadContact(field.value));
+};
+const attachLeadValidation = (form) => {
+  form.querySelector('[name="buyer_contact"]')?.addEventListener('input', () => validateLeadContact(form));
+};
+const addContactToFormData = (fd) => {
+  if (typeof fd.get !== 'function' || typeof fd.set !== 'function') return fd;
+  const parsed = parseLeadContact(fd.get('buyer_contact'));
+  if (parsed) for (const [key, value] of Object.entries(parsed)) fd.set(key, value);
+  return fd;
+};
 const quoteForm = document.querySelector('#quote-form');
 document.querySelectorAll('a[href^="mailto:"]').forEach((link) => {
   link.addEventListener('click', () => track('email_click', { page: window.location.pathname }));
@@ -211,6 +234,7 @@ document.querySelectorAll('[data-file-upload]').forEach((upload) => {
 });
 
 if (quoteForm) {
+  attachLeadValidation(quoteForm);
   let hasStarted = false;
   let isSubmitting = false;
   const successfulSubmissionIdsKey = 'vf_confirmed_quote_submission_ids';
@@ -279,6 +303,7 @@ if (quoteForm) {
   quoteForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (isSubmitting) return;
+    validateLeadContact(quoteForm);
     if (!quoteForm.reportValidity()) return;
 
     const attemptId = ensureSubmissionAttemptId();
@@ -359,7 +384,7 @@ if (quoteForm) {
       const attachedFile = fileInput && fileInput.files && fileInput.files[0] && fileInput.files[0].size > 0
         ? fileInput.files[0]
         : null;
-      const rawFormData = new FormData(quoteForm);
+      const rawFormData = addContactToFormData(new FormData(quoteForm));
       let usedAttachmentFallback = false;
       let response;
 
@@ -855,11 +880,10 @@ document.querySelectorAll('.faq-question').forEach((question) => {
     const menuData = [
       { label: 'Home', href: '/' },
       { label: 'Products', href: '/products', items: [
-        ['All Products', '/products'], ['Interior Doors', '/products/interior-doors'],
-        ['Exterior Doors', '/products/exterior-doors'], ['Wooden Doors', '/products/wooden-doors'],
-        ['WPC Doors', '/products/wpc-doors'], ['Fire & Security Doors', '/products/fire-security-doors'],
-        ['Hotel Doors', '/products/hotel-doors'], ['School Doors', '/products/school-doors'],
-        ['Hospital Doors', '/products/hospital-doors'],
+        ['WPC Doors', '/products/wpc-doors'], ['Interior Wooden Doors', '/products/interior-doors'],
+        ['Hotel Doors', '/products/hotel-doors'], ['Hospital Doors', '/products/hospital-doors'], ['School Doors', '/products/school-doors'],
+        ['More Door Categories', '/products'], ['Wooden Doors', '/products/wooden-doors'],
+        ['Exterior Doors', '/products/exterior-doors'], ['Fire & Security Doors', '/products/fire-security-doors'],
         ['PVC Interior Door', '/products/interior-doors/modern-pvc-wooden-door'],
         ['Composite Entry Door', '/products/wooden-doors/soundproof-composite-entry-door']
       ] },
@@ -1172,13 +1196,13 @@ setupFloatingActions();
   if (!document.querySelector('link[href*="/assets/css/conversion-funnel.css"]')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/assets/css/conversion-funnel.css?v=20261212-rfq-v2';
+    link.href = '/assets/css/conversion-funnel.css?v=20261223-commerce-v1';
     document.head.appendChild(link);
   }
 
   const pathname = window.location.pathname || '/';
   if (document.querySelector('#quote-form') || document.querySelector('[data-vf-inline-rfq]')) return;
-  if (!pathname.startsWith('/products/')) return;
+  if (!pathname.startsWith('/products/') && !/^\/solutions\/saudi-arabia-hotel-apartment-doors(?:\.html)?\/?$/.test(pathname)) return;
 
   const main = document.querySelector('main');
   if (!main) return;
@@ -1210,25 +1234,25 @@ setupFloatingActions();
     <div class="vf-inline-rfq__head">
       <div>
         <p class="vf-inline-rfq__eyebrow">Direct Factory Quotation Desk · Tianjin Visfurn Furniture Co., Ltd.</p>
-        <h2 class="vf-inline-rfq__title" id="vf-inline-rfq-title">Request a Project Quotation for ${escapeHtml(pageTitle)}</h2>
-        <p class="vf-inline-rfq__sub">Share your quantity, sizes, door frame, hardware and destination port for FOB or CIF pricing and container loading details. Production lead time depends on order quantity, door specifications, hardware requirements and production schedule.</p>
+        <h2 class="vf-inline-rfq__title" id="vf-inline-rfq-title">Get Catalog &amp; Price List</h2>
+        <p class="vf-inline-rfq__sub">Tell us what doors you need. We can review the model, pricing and container loading; drawings can follow.</p>
       </div>
     </div>
     <form class="vf-inline-rfq__form" action="https://formspree.io/f/xoeadjwv" method="post" novalidate>
       <div class="vf-inline-rfq__grid vf-inline-rfq__grid--4">
         <label class="vf-inline-rfq__field">Your Name *<input name="name" autocomplete="name" placeholder="Your name" required></label>
-        <label class="vf-inline-rfq__field">Business Email *<input name="_replyto" type="email" autocomplete="email" placeholder="name@company.com" required></label>
-        <label class="vf-inline-rfq__field">Destination Country / Port<input name="country" autocomplete="country-name" placeholder="e.g. UAE (Jebel Ali), USA, Saudi Arabia"></label>
-        <label class="vf-inline-rfq__field">Estimated Quantity<input name="quantity" placeholder="e.g. project quantity or container load"></label>
-        <label class="vf-inline-rfq__field vf-inline-rfq__field--wide">Project Requirements, Sizes, Frame &amp; Hardware<textarea name="requirements" rows="2" placeholder="Share door category, opening/leaf sizes, frame &amp; hardware specs, applicable project standards, or request FOB/CIF pricing and container loading details."></textarea></label>
+        <label class="vf-inline-rfq__field">Email or WhatsApp *<input name="buyer_contact" type="text" maxlength="160" placeholder="Email or + country code" required></label>
+        <label class="vf-inline-rfq__field vf-inline-rfq__field--wide">Destination Country *<input name="country" autocomplete="country-name" placeholder="e.g. UAE, USA, Saudi Arabia" required></label>
+        <label class="vf-inline-rfq__field vf-inline-rfq__field--wide">What doors do you need? *<textarea name="requirements" rows="3" placeholder="e.g. 100 WPC door sets for apartments, or request catalog and price list." required></textarea></label>
       </div>
+      <details class="vf-inline-rfq__optional"><summary>Add quantity or upload drawing (optional)</summary><label class="vf-inline-rfq__field">Estimated Quantity<input name="quantity" placeholder="e.g. project quantity or container load"></label><label class="vf-inline-rfq__field">Door Schedule / Drawing<input name="drawing" type="file" accept=".pdf,.dwg,.dxf,.xlsx,.xls,.csv,.jpg,.jpeg,.png,.webp"></label></details>
       <input type="hidden" name="submission_attempt_id">
       <div class="vf-inline-rfq__hp" aria-hidden="true"><input name="_gotcha" tabindex="-1" autocomplete="off"></div>
       <div class="vf-inline-rfq__actions">
-        <button class="vf-inline-rfq__submit" type="submit">Get a Bulk Order Quote</button>
+        <button class="vf-inline-rfq__submit" type="submit">Get Catalog &amp; Price List</button>
         <a class="vf-inline-rfq__wa" href="${buildInlineWaHref()}" target="_blank" rel="noopener noreferrer" data-track="whatsapp_click" data-cta-placement="inline_rfq_whatsapp" data-product-name="${escapeHtml(pageTitle)}">Chat on WhatsApp (+86 188 3027 8977)</a>
       </div>
-      <p class="vf-inline-rfq__status" role="status" aria-live="polite">Submitted for delivery to rose@visfurn.com · Contact us for a project-specific delivery estimate.</p>
+      <p class="vf-inline-rfq__status" role="status" aria-live="polite">Requests are sent to Rose at rose@visfurn.com.</p>
     </form>
   `;
 
@@ -1240,6 +1264,7 @@ setupFloatingActions();
   else main.appendChild(section);
 
   const inlineForm = section.querySelector('form');
+  attachLeadValidation(inlineForm);
   const inlineStatus = section.querySelector('.vf-inline-rfq__status');
   const inlineSubmit = section.querySelector('button[type="submit"]');
   const inlineWaLink = section.querySelector('a.vf-inline-rfq__wa');
@@ -1315,17 +1340,19 @@ setupFloatingActions();
   inlineForm.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (busy) return;
+    validateLeadContact(inlineForm);
     if (!inlineForm.reportValidity()) return;
     if (inlineForm.querySelector('[name="_gotcha"]')?.value) return;
 
     const attemptId = ensureInlineAttemptId();
     if (attemptId && readConfirmedIds().includes(attemptId)) {
+      if (inlineStatus.dataset.state === 'partial-success') return;
       inlineStatus.dataset.state = 'success';
       inlineStatus.innerHTML = 'This inquiry was already confirmed. <button type="button" class="vf-inline-rfq__reset" data-vf-new-inquiry="true">Start a new inquiry</button>';
       inlineStatus.querySelector('[data-vf-new-inquiry]')?.addEventListener('click', () => {
         if (inlineAttemptField) inlineAttemptField.value = createAttemptId();
         inlineStatus.dataset.state = '';
-        inlineStatus.textContent = 'Ready for a new inquiry · Submitted for delivery to rose@visfurn.com.';
+        inlineStatus.textContent = 'Ready for a new inquiry · Requests are sent to Rose at rose@visfurn.com.';
       });
       return;
     }
@@ -1344,7 +1371,8 @@ setupFloatingActions();
       _subject: `VISFURN Inline Quote: ${pageTitle}`,
       submission_attempt_id: attemptId,
       name: String(fd.get('name') || '').trim(),
-      _replyto: String(fd.get('_replyto') || '').trim(),
+      buyer_contact: String(fd.get('buyer_contact') || '').trim(),
+      ...parseLeadContact(fd.get('buyer_contact')),
       country: countryVal,
       quantity: quantityVal,
       requirements: String(fd.get('requirements') || '').trim() || `Interested in ${pageTitle}`,
@@ -1390,11 +1418,23 @@ setupFloatingActions();
     if (marketParameters) track('market_quote_submit_attempt', marketParameters);
 
     try {
-      const resp = await fetch(inlineForm.action, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
-      });
+      const file = fd.get('drawing');
+      const attached = Boolean(file && file.size > 0);
+      let attachmentFallback = false;
+      let resp;
+      if (attached) {
+        const multipart = new FormData();
+        Object.entries(payload).forEach(([key, value]) => multipart.set(key, value));
+        multipart.set('drawing', file);
+        resp = await fetch(inlineForm.action, {method: 'POST', body: multipart, headers: {Accept:'application/json'}});
+        if (!resp.ok && [400,402,403,413,415].includes(resp.status)) {
+          payload.requirements += `\n\n[Drawing upload unsuccessful; buyer prompted to email ${file.name} to rose@visfurn.com]`;
+          resp = await fetch(inlineForm.action, {method:'POST',body:JSON.stringify(payload),headers:{'Content-Type':'application/json',Accept:'application/json'}});
+          attachmentFallback = resp.ok;
+        }
+      } else {
+        resp = await fetch(inlineForm.action, {method:'POST',body:JSON.stringify(payload),headers:{'Content-Type':'application/json',Accept:'application/json'}});
+      }
       const resJson = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         const msg = Array.isArray(resJson.errors) ? resJson.errors.map((e) => e.message).filter(Boolean).join(' ') : '';
@@ -1406,8 +1446,15 @@ setupFloatingActions();
       syncInlineWaHref();
       inlineStatus.dataset.state = 'success';
       inlineStatus.textContent = 'Thank you! Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting…';
-      track('form_submit_success', submissionContext);
+      track('form_submit_success', {...submissionContext, ...(attachmentFallback ? {attachment_fallback:true,attachment_pending_email:true} : {})});
       if (marketParameters) track('market_quote_submit_success', marketParameters);
+      if (attachmentFallback) {
+        inlineStatus.dataset.state = 'partial-success';
+        inlineStatus.textContent = 'Your text inquiry was submitted. The drawing could not be uploaded; please email it to rose@visfurn.com.';
+        const catalog = document.createElement('a'); catalog.href = '/downloads/visfurn-door-collection-2027.pdf'; catalog.textContent = ' Download door collection'; catalog.setAttribute('download',''); inlineStatus.append(catalog);
+        const again = document.createElement('button'); again.type='button'; again.className='vf-inline-rfq__reset'; again.textContent='Start a new inquiry'; again.addEventListener('click',()=>{ if(inlineAttemptField) inlineAttemptField.value=createAttemptId(); inlineStatus.dataset.state=''; inlineStatus.textContent='Ready for a new inquiry.'; }); inlineStatus.append(again);
+        return;
+      }
       const thankYou = new URL('/quote-request-success', window.location.origin).href;
       window.setTimeout(() => {
         try {
@@ -1417,7 +1464,7 @@ setupFloatingActions();
           inlineStatus.querySelector('[data-vf-new-inquiry]')?.addEventListener('click', () => {
             if (inlineAttemptField) inlineAttemptField.value = createAttemptId();
             inlineStatus.dataset.state = '';
-            inlineStatus.textContent = 'Ready for a new inquiry · Submitted for delivery to rose@visfurn.com.';
+            inlineStatus.textContent = 'Ready for a new inquiry · Requests are sent to Rose at rose@visfurn.com.';
           });
         }
       }, 120);

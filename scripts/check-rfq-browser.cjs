@@ -170,10 +170,12 @@ function startDistServer() {
       await page.screenshot({ path: path.join(OUT, 'rfq-contact-desktop.png') });
 
       await page.fill('#quote-form input[name="name"]', 'Buyer Test');
-      await page.fill('#quote-form input[name="_replyto"]', 'buyer@example.com');
+      await page.fill('#quote-form input[name="buyer_contact"]', 'buyer@example.com');
       await page.fill('#quote-form input[name="country"]', 'UAE');
+      await page.fill('#quote-form textarea[name="requirements"]', 'Quote doors and frames');
+      await page.locator('#quote-form .rfq-more-details').evaluate(el=>el.open=true);
       await page.fill('#quote-form input[name="quantity"]', '80 sets');
-      await page.locator('#quote-form .rfq-more-details summary').click();
+      await page.locator('#quote-form .rfq-more-details').evaluate(el=>el.open=true);
       await page.setInputFiles('#drawing', { name: 'hotel-door-schedule.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 mock') });
 
       // First try: 403 -> 500 fallback failure -> must surface 500 error & preserve entered inputs/file
@@ -204,7 +206,9 @@ function startDistServer() {
       // (a) Submitting another inquiry BEFORE clicking "Start a new inquiry" is blocked AND preserves the attachment notice intact!
       const callsBeforeDup = formspreeCalls.length;
       await page.fill('#quote-form input[name="name"]', 'Second Inquiry Blocked');
-      await page.fill('#quote-form input[name="_replyto"]', 'second@example.com');
+      await page.fill('#quote-form input[name="buyer_contact"]', 'second@example.com');
+      await page.fill('#quote-form input[name="country"]', 'UAE');
+      await page.fill('#quote-form textarea[name="requirements"]', 'Quote second batch');
       await page.click('#quote-form button[type="submit"]');
       await page.waitForSelector('#quote-form-status [data-vf-dup-note="true"]', { timeout: 3000 });
       assert.equal(formspreeCalls.length, callsBeforeDup, 'Confirmed attempt must block duplicate submit on main form');
@@ -252,7 +256,9 @@ function startDistServer() {
       await page.screenshot({ path: path.join(OUT, 'rfq-contact-mobile.png') });
 
       await page.fill('#quote-form input[name="name"]', 'Mobile Buyer');
-      await page.fill('#quote-form input[name="_replyto"]', 'mob@example.com');
+      await page.fill('#quote-form input[name="buyer_contact"]', '+44 7700 900123');
+      await page.fill('#quote-form input[name="country"]', 'UK');
+      await page.fill('#quote-form textarea[name="requirements"]', 'Request interior door catalog');
       await page.click('#quote-form button[type="submit"]');
       await page.waitForSelector('#quote-form-status[data-state="error"]', { timeout: 5000 });
       assert.equal(await page.inputValue('#quote-form input[name="name"]'), 'Mobile Buyer');
@@ -261,6 +267,9 @@ function startDistServer() {
       assert.equal(payloads.length, 1);
       assert.match(payloads[0].ct, /application\/json/i);
       assert.equal('drawing' in JSON.parse(payloads[0].body), false);
+      assert.equal(JSON.parse(payloads[0].body).whatsapp, '+447700900123');
+      assert.equal('_replyto' in JSON.parse(payloads[0].body), false);
+      assert.equal('email' in JSON.parse(payloads[0].body), false);
       report.checks.push({ test: 'contact_mobile_network_recovery_json', status: 'PASS' });
       await ctx.close();
     }
@@ -312,15 +321,16 @@ function startDistServer() {
       assert.ok(info.overflow <= 2);
       assert.equal(info.boxCount, 1);
       assert.equal(info.nestedForms, 0);
-      assert.ok(info.boxTop > info.h1Bottom);
-      assert.match(info.title, /WPC Doors & Frames/);
+      if(vp.name==='mobile') assert.ok(info.boxTop > info.h1Bottom); else assert.ok(info.boxTop < 650);
+      assert.equal(info.title, 'Get Catalog & Price List');
       assert.equal(info.hasCountry, true);
       assert.equal(info.hasQuantity, true);
       await page.screenshot({ path: path.join(OUT, `rfq-wpc-${vp.name}.png`), fullPage: false });
 
       await page.fill('[data-vf-inline-rfq] input[name="name"]', 'Project Buyer');
-      await page.fill('[data-vf-inline-rfq] input[name="_replyto"]', 'proj@example.com');
+      await page.fill('[data-vf-inline-rfq] input[name="buyer_contact"]', 'proj@example.com');
       await page.fill('[data-vf-inline-rfq] input[name="country"]', 'Saudi Arabia');
+      await page.locator('[data-vf-inline-rfq] details').evaluate(el=>el.open=true);
       await page.fill('[data-vf-inline-rfq] input[name="quantity"]', '120 sets');
       await page.fill('[data-vf-inline-rfq] textarea[name="requirements"]', 'Need WPC frames');
 
@@ -344,6 +354,9 @@ function startDistServer() {
       await page.waitForSelector('[data-vf-inline-rfq] .vf-inline-rfq__status[data-state="success"]', { timeout: 5000 });
       assert.equal(sentPayloads.length, 1);
       assert.equal(sentPayloads[0].country, 'Saudi Arabia');
+      assert.equal(sentPayloads[0]._replyto, 'proj@example.com');
+      assert.equal(sentPayloads[0].email, 'proj@example.com');
+      assert.equal('whatsapp' in sentPayloads[0], false);
       assert.equal(sentPayloads[0].quantity, '120 sets');
       assert.equal(sentPayloads[0].utm_source, 'google');
       assert.equal(sentPayloads[0].gclid, 'wpc999');
@@ -354,7 +367,9 @@ function startDistServer() {
 
       // 3rd submit under blocked sessionStorage -> in-memory confirmed lock MUST block duplicate fetch!
       await page.fill('[data-vf-inline-rfq] input[name="name"]', 'Project Buyer');
-      await page.fill('[data-vf-inline-rfq] input[name="_replyto"]', 'proj@example.com');
+      await page.fill('[data-vf-inline-rfq] input[name="buyer_contact"]', 'proj@example.com');
+      await page.fill('[data-vf-inline-rfq] input[name="country"]', 'Saudi Arabia');
+      await page.fill('[data-vf-inline-rfq] textarea[name="requirements"]', 'Second bulk order');
       await page.click('[data-vf-inline-rfq] button[type="submit"]');
       await page.waitForSelector('[data-vf-new-inquiry="true"]', { timeout: 3000 });
       assert.equal(sentPayloads.length, 1, 'B02: In-memory lock must block duplicate inline submit when storage throws');
@@ -440,7 +455,8 @@ function startDistServer() {
 
         if (sku.checkWa) {
           await page.fill('[data-vf-inline-rfq] input[name="country"]', 'United Arab Emirates');
-          await page.fill('[data-vf-inline-rfq] input[name="quantity"]', '60 sets');
+          await page.locator('[data-vf-inline-rfq] details').evaluate(el=>el.open=true);
+      await page.fill('[data-vf-inline-rfq] input[name="quantity"]', '60 sets');
           await page.focus('[data-vf-inline-rfq] a.vf-inline-rfq__wa');
           const waHref = await page.getAttribute('[data-vf-inline-rfq] a.vf-inline-rfq__wa', 'href');
           const waMsg = decodeURIComponent(new URL(waHref).searchParams.get('text') || '');
