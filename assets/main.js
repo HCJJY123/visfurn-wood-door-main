@@ -1,7 +1,10 @@
 document.documentElement.classList.add('js-enabled');
 
 const header = document.querySelector('[data-header]');
+// Explicit QA URL is restricted to contact and its receipt, not ordinary visitor sessions.
+const isQaInquiry = /^\/(?:contact|quote-request-success)(?:\/index\.html|\.html|\/)?$/.test(window.location.pathname || '') && /(?:^|[?&])vf_qa=1(?:&|$)/.test(window.location.search || '');
 const track = (event, parameters = {}) => {
+  if (isQaInquiry) return;
   window.dataLayer?.push({ event, ...parameters });
 };
 
@@ -214,6 +217,7 @@ const addContactToFormData = (fd) => {
   if (typeof fd.get !== 'function' || typeof fd.set !== 'function') return fd;
   const parsed = parseLeadContact(fd.get('buyer_contact'));
   if (parsed) for (const [key, value] of Object.entries(parsed)) fd.set(key, value);
+  if (isQaInquiry) fd.set('qa_test', 'true');
   return fd;
 };
 const quoteForm = document.querySelector('#quote-form');
@@ -440,7 +444,9 @@ if (quoteForm) {
       quoteForm.reset();
       if (fileName) fileName.textContent = 'No file chosen';
       const escapeStatusHtml = (str) => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-      const thankYouUrl = new URL('/quote-request-success', window.location.origin).href;
+      const receiptUrl = new URL('/quote-request-success', window.location.origin);
+      if (isQaInquiry) receiptUrl.searchParams.set('vf_qa', '1');
+      const thankYouUrl = receiptUrl.href;
       recordConfirmedSubmissionId(attemptId);
       const successEventContext = usedAttachmentFallback
         ? { ...submissionContext, attachment_fallback: true, attachment_pending_email: true }

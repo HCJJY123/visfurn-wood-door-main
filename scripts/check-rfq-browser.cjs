@@ -269,6 +269,39 @@ function startDistServer() {
       await ctx.close();
     }
 
+    // Explicit QA-mode test: still exercises real browser receipt with mocked Formspree,
+    // but never makes a GTM/GA request and labels the payload for the inbox.
+    {
+      const ctx=await browser.newContext({viewport:{width:1440,height:900}});
+      const payloads=[],analyticsRequests=[];
+      await ctx.route('**/*', route=>{
+        const req=route.request(), url=req.url();
+        if (/googletagmanager\.com|google-analytics\.com|analytics\.google\.com/.test(url)) analyticsRequests.push(url);
+        if (url.startsWith(base + '/') && req.method()==='GET') return route.continue();
+        if (url.includes('formspree.io/f/xoeadjwv') && req.method()==='POST') {
+          payloads.push(JSON.parse(req.postData()||'{}'));
+          return route.fulfill({status:200,contentType:'application/json',body:'{"ok":true}'});
+        }
+        return route.abort();
+      });
+      const page=await ctx.newPage();
+      await page.addInitScript(()=>{window.dataLayer=[];});
+      await page.goto(base+'/contact?vf_qa=1',{waitUntil:'networkidle'});
+      await page.fill('#quote-form input[name="name"]','Authorized QA');
+      await page.fill('#quote-form input[name="buyer_contact"]','buyer@example.com');
+      await page.fill('#quote-form input[name="country"]','UK');
+      await page.fill('#quote-form textarea[name="requirements"]','QA mock only');
+      await page.click('#quote-form button[type="submit"]');
+      await page.waitForURL('**/quote-request-success?vf_qa=1',{timeout:5000});
+      assert.equal(payloads.length,1);
+      assert.equal(payloads[0].qa_test,'true');
+      assert.equal(analyticsRequests.length,0);
+      assert.equal(await page.evaluate(()=>window.dataLayer.length),0);
+      assert.ok(await page.locator('a[href*="visfurn-door-collection-2027.pdf"]').count());
+      report.checks.push({test:'explicit_qa_receipt_and_analytics_isolation',status:'PASS'});
+      await ctx.close();
+    }
+
     // 1B. Mobile /contact (390x844): form first, 0 overflow, network error recovery -> JSON success
     {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
