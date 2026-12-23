@@ -32,6 +32,11 @@
   ],
   "redirects": [
     {
+      "source": "/case-study/saudi-arabia-hotel-apartment-door-package",
+      "destination": "/solutions/saudi-arabia-hotel-apartment-doors",
+      "permanent": true
+    },
+    {
       "source": "/blog/door-certifications-by-market",
       "destination": "/resources/standards-documentation",
       "permanent": true

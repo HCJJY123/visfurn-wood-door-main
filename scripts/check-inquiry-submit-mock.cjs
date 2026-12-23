@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const script = fs.readFileSync('assets/main.js','utf8');
-const fragment = script.slice(script.indexOf('const parseLeadContact'), script.indexOf('const quoteForm = document.querySelector', script.indexOf('const parseLeadContact'))) + script.slice(script.indexOf('if (quoteForm) {'), script.indexOf("document.querySelectorAll('.faq-question')"));
+const fragment = script.slice(script.indexOf('const isQaInquiry'), script.indexOf('const track')) + script.slice(script.indexOf('const parseLeadContact'), script.indexOf('const quoteForm = document.querySelector', script.indexOf('const parseLeadContact'))) + script.slice(script.indexOf('if (quoteForm) {'), script.indexOf("document.querySelectorAll('.faq-question')"));
 async function run() {
  const handlers={}, events=[], stored=new Map(), fields={submission_attempt_id:{value:''}, country:{value:'United Arab Emirates'},product_page:{value:'/products/wpc-doors/waterproof-wpc-interior-door'}};
  let valid=false, requests=0, fail=true, engineering=false, resolveFetch;
