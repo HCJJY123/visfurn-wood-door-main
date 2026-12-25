@@ -224,6 +224,14 @@ const quoteForm = document.querySelector('#quote-form');
 document.querySelectorAll('a[href^="mailto:"]').forEach((link) => {
   link.addEventListener('click', () => track('email_click', { page: window.location.pathname }));
 });
+document.addEventListener('click', (event) => {
+  const link = event.target instanceof Element ? event.target.closest('a[href*="wa.me/"], a[href*="api.whatsapp.com"], [data-track="whatsapp_click"]') : null;
+  if (!link) return;
+  track('whatsapp_click', {
+    page: window.location.pathname,
+    placement: link.dataset.ctaPlacement || link.dataset.whatsappPlacement || 'whatsapp_link',
+  });
+}, true);
 
 document.querySelectorAll('[data-file-upload]').forEach((upload) => {
   const input = upload.querySelector('[data-file-input], input[type="file"]');
@@ -476,7 +484,7 @@ if (quoteForm) {
               bindNewInquiryTriggers();
             }
           }
-        }, 50);
+        }, 400);
         window.setTimeout(() => {
           if (window.location.pathname === '/quote-request-success' || !status || status.dataset.state !== 'success') return;
           status.innerHTML = `Your inquiry was submitted successfully. <a href="${thankYouUrl}">Open the confirmation page</a> or <button type="button" class="vf-inline-rfq__reset" data-vf-quote-new-inquiry="true">start a new inquiry</button>.`;
@@ -1475,7 +1483,7 @@ setupFloatingActions();
             inlineStatus.textContent = 'Ready for a new inquiry · Requests are sent to Rose at rose@visfurn.com.';
           });
         }
-      }, 120);
+      }, 400);
     } catch (err) {
       inlineStatus.dataset.state = 'error';
       inlineStatus.textContent = `Could not submit automatically (${err.message}). Your details remain in the form — please retry, email rose@visfurn.com, or chat on WhatsApp.`;
