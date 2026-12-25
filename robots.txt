@@ -14,6 +14,12 @@ Allow: /
 Disallow: /api/
 Disallow: /admin/
 
+User-agent: Yandex
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Clean-param: source_page&product&supply_scope&market_country&inquiry_purpose /contact
+
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /api/
