@@ -39,12 +39,8 @@
     }
     let url;
     try { const parsed = new URL(context.pageUrl || '/', ORIGIN); url = parsed.origin + parsed.pathname; } catch { url = ORIGIN + '/'; }
-    const attribution = [
-      ['Source', line(context.source || 'website_whatsapp')],
-      ['Page', line(context.pageTitle || 'VISFURN door project inquiry').replace(/\s*[|·–-]\s*VISFURN\s*$/i, '')],
-      ['Intent', line(context.intent || 'request_door_quote')], ['URL', url], ['Campaign', line(context.campaign)],
-    ].filter(([, value]) => value);
-    return body + '\n\n--- Attribution ---\n' + attribution.map(([label, value]) => label + ': ' + value).join('\n');
+    const pageRef = line(context.pageTitle || '').replace(/\s*[|·–-]\s*VISFURN\s*$/i, '');
+    return body + (pageRef ? '\n\nReference page: ' + pageRef + ' (' + url + ')' : '\n\nReference page: ' + url);
   }
   function getUrl(context = {}) { return 'https://wa.me/' + PHONE + '?text=' + encodeURIComponent(buildMessage(context)); }
 
@@ -82,8 +78,7 @@
       : baseMessage;
     const market = document.documentElement.dataset.marketCountry || '';
     const country = readField('country', anchor) || COUNTRIES[market.toLowerCase().replace(/\s+/g, '-')] || (market.length > 2 ? market : '') || countryFromPath(location.pathname);
-    const params = new URLSearchParams(location.search);
-    const campaign = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'msclkid'].filter(key => params.get(key)).map(key => key + '=' + params.get(key)).join(', ');
+    const campaign = '';
     const product = readField('door_type', anchor) || readField('product_name', anchor) || anchor.dataset.productName || (/^\/products\//.test(location.pathname) ? document.querySelector('main h1, h1')?.textContent : '') || '';
     anchor.href = getUrl({
       message, source: placement(anchor), pageTitle: document.title, pageUrl: location.origin + location.pathname,
