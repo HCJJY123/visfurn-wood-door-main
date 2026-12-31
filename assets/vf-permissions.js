@@ -12,13 +12,31 @@
   let mounted=false;
   let state = '', running = false, stopped = false, blocked = false, dirty = false, draw = () => {};
   const active = new Set();
+  // A failed withdrawal must survive a new tab where sessionStorage is empty.
+  // Only write a host-only refusal cookie on failure. It never grants permission.
+  const refusal='__Host-vf_measurement_blocked';
+  const muted=()=> (d.cookie || '').split(';').some(part=>part.trim()===refusal+'=1');
+  const probe=key+'_probe_'+Math.random().toString(36).slice(2);
+  function canPersist() {
+    // Never probe with the actual consent key: another tab may be withdrawing.
+    try {
+      const value=w.localStorage.getItem(probe)==='1'?'0':'1';
+      w.localStorage.setItem(probe,value);
+      if (w.localStorage.getItem(probe)!==value) return false;
+      w.localStorage.removeItem(probe);
+      return w.localStorage.getItem(probe)==null;
+    } catch (_) { return false; }
+  }
   function read() {
     if (blocked || stopped) return 'no';
     try {
-      if (w.sessionStorage.getItem(veto)==='1') return 'no';
+      if (w.sessionStorage.getItem(veto)==='1' || muted()) {
+        blocked=true;
+        return 'no';
+      }
       const choice = w.localStorage.getItem(key);
       return /^(?:no|yes(?:-ads)?(?:-replay)?(?:-company)?)$/.test(choice || '') ? choice : '';
-    } catch (_) { return 'no'; }
+    } catch (_) { blocked=true; return 'no'; }
   }
   // Public paths, anchors and RFQ options from the reviewed build. Unknown values fail closed.
   const paths=new Set(["/", "/about", "/applications/apartment-door-package-supplier", "/ar/home", "/ar/wpc-doors", "/blog", "/blog/35mm-vs-45mm-interior-door-thickness-core-construction-guide", "/blog/acoustic-door-specification-apartment-hotel-projects", "/blog/apartment-interior-door-selection-guide-door-leaf-frame-jamb-hardware-packing", "/blog/bathroom-utility-room-door-material-guide", "/blog/can-you-paint-or-laminate-wpc-interior-doors", "/blog/carbon-crystal-wooden-doors-explained", "/blog/child-safe-accessible-door-hardware-guide", "/blog/choosing-wooden-wpc-composite-doors-by-project-area", "/blog/commercial-interior-door-closer-coordination", "/blog/commercial-interior-wood-doors-core-edge-banding-factory-qc-guide", "/blog/compare-door-supplier-quotes-bulk-projects", "/blog/container-loading-door-cost", "/blog/custom-ral-pantone-door-color-finish-specification", "/blog/custom-wooden-door-lead-time-from-china", "/blog/door-certifications-by-market", "/blog/door-frame-jamb-width-architrave-specification-bulk-orders", "/blog/door-handing-swing-direction-hardware-prep-project-schedules", "/blog/door-hardware-preparation-checklist-bulk-orders", "/blog/door-leaf-rough-opening-jamb-depth-bulk-projects", "/blog/door-packaging-labels-installation-room-schedule", "/blog/door-sample-approval-checklist-before-mass-production", "/blog/door-schedule-project-rfq-guide", "/blog/door-schedule-takeoff-checklist-for-bulk-orders", "/blog/door-size-standards-imperial-metric-guide", "/blog/door-submittal-package-checklist-project-approval", "/blog/door-undercut-finished-floor-clearance-guide", "/blog/door-vision-panel-glazing-specification-hospital-school", "/blog/fire-rated-doors-and-safety-solutions", "/blog/fire-rated-steel-door-supplier-verification", "/blog/first-door-container-from-china-process", "/blog/french-doors-glazed-double-door-specification", "/blog/hospital-door-protection-plates-edge-guards-rfq", "/blog/hospital-door-rfq-checklist-hygiene-hardware-vision-panels", "/blog/hospital-sliding-vs-swing-door-project-selection", "/blog/hotel-apartment-door-design-room-type-sizes", "/blog/hotel-door-package-checklist-guestroom-bathroom-fire-hardware", "/blog/hotel-door-renovation-existing-frame-hardware-compatibility-checklist", "/blog/hotel-door-renovation-rfq-template-existing-frames-hardware-phasing", "/blog/hotel-door-replacement-phasing-room-by-room-packing-guide", "/blog/hotel-door-schedule-fire-rated-guestroom-quote-guide", "/blog/how-many-doors-fit-in-a-container", "/blog/how-to-send-door-sizes", "/blog/interior-door-clear-opening-width-accessibility-projects", "/blog/interior-door-delivery-storage-site-readiness-checklist", "/blog/interior-door-jamb-vs-door-frame-wall-thickness-buying-guide", "/blog/interior-door-trial-order-for-distributors-contractors", "/blog/interior-doors-sticking-rubbing-project-inspection", "/blog/international-logistics-cost-optimization", "/blog/louvered-ventilated-door-utility-plant-room-guide", "/blog/modern-wpc-door-design-finish-groove-project-guide", "/blog/pivot-swing-sliding-door-opening-style-guide", "/blog/pre-shipment-video-inspection-door-orders", "/blog/prehung-interior-doors-rough-opening-jamb-hardware-prep", "/blog/prehung-vs-knock-down-wpc-doors-freight", "/blog/project-door-handover-spares-maintenance-records", "/blog/pvc-laminated-wooden-doors-vs-painted-wooden-doors", "/blog/rebated-vs-unrebated-interior-door-edge-frame-guide", "/blog/selecting-durable-apartment-entrance-doors", "/blog/shaker-flush-panel-door-style-guide", "/blog/slab-vs-prehung-vs-full-door-set-specification", "/blog/smart-fingerprint-lock-compatible-doors", "/blog/sourcing-fire-rated-hotel-guestroom-doors-vision-2030-riyadh", "/blog/stc-rated-hotel-interior-doors-guide", "/blog/steel-security-vs-fire-rated-entrance-door-rfq", "/blog/swing-door-design-quality-control", "/blog/trade-assurance-deposit-payment-terms-first-door-order", "/blog/tsca-title-vi-carb-phase-2-imported-doors", "/blog/us-import-duty-wooden-doors-china-hs-code", "/blog/white-primed-vs-white-finished-interior-doors", "/blog/wholesale-wpc-interior-doors-customization-hardware-export-packing-guide", "/blog/wood-veneer-door-delamination-project-inspection", "/blog/wood-veneer-door-grain-matching-book-slip-projects", "/blog/wooden-door-customized-production-management", "/blog/wpc-bathroom-door-hardware-hinges-locks-threshold-guide", "/blog/wpc-door-frame-threshold-details-bathroom-projects", "/blog/wpc-door-price-per-set-frame-hardware-scope", "/blog/wpc-door-sample-approval-bulk-orders", "/blog/wpc-door-suppliers-in-china", "/blog/wpc-doors-commercial-sourcing-guide-2026", "/blog/wpc-doors-vs-pvc-laminated-wooden-doors-humid-areas", "/blog/wpc-doors-vs-wooden-doors", "/blog/wpc-interior-door-cleaning-maintenance-bulk-buyers", "/blog/wpc-skin-vs-hollow-door-construction-comparison", "/blog/wpc-vs-mdf-vs-solid-wood-vs-melamine-doors", "/br/home", "/br/portas-internas-de-madeira-sob-medida", "/case-study/australia-queensland-acoustic-interior-doors", "/case-study/berlin-office-acoustic-timber-doors", "/case-study/bulgaria-apartment-wpc-xps-core-dual-wall-jamb-doors", "/case-study/canada-multifamily-interior-door-package-imperial-sizes", "/case-study/colombia-distributor-40hq-mixed-wood-pvc-door-program", "/case-study/commercial-project-door-package", "/case-study/ghana-accra-wpc-steel-security-doors", "/case-study/hospital-door-package-specification-planning", "/case-study/india-500-doors-20ft-container", "/case-study/international-logistics-optimization", "/case-study/iraq-residential-rebuild-glazed-double-swing-doors", "/case-study/italy-private-label-white-primed-flush-doors", "/case-study/jamaica-residential-wpc-full-door-sets-drywall-jamb", "/case-study/liberia-commercial-wooden-door-project", "/case-study/liberia-monrovia-family-home-door-container-consolidation", "/case-study/maldives-resort-door-package", "/case-study/master-slave-door-system-customization", "/case-study/mauritius-cost-competitive-full-door-set-import", "/case-study/mexico-boutique-hotel-moisture-resistant-bathroom-doors", "/case-study/multifamily-interior-door-package-staged-delivery", "/case-study/new-zealand-student-housing-wpc-bathroom-doors", "/case-study/philippines-apartment-interior-wpc-door-package-humid-project", "/case-study/philippines-condominium-interior-doors", "/case-study/saudi-arabia-villa-cast-aluminium-entry-doors", "/case-study/togo-lome-apartment-building-repeat-door-order", "/case-study/us-multifamily-interior-doors-container", "/contact", "/es/home", "/es/puertas-interiores", "/es/puertas-para-proyectos", "/factory-videos/automated-door-transfer", "/factory-videos/carton-sealing", "/factory-videos/door-leaf-machining", "/factory-videos/door-protection", "/factory-videos/door-stacking", "/faq", "/fr/blocs-portes-interieures", "/fr/home", "/guides/custom-interior-door-sizes-us-canada", "/guides/door-jamb-depth-wall-thickness", "/guides/prehung-vs-slab-doors-for-projects", "/guides/rough-opening-vs-door-leaf-size", "/guides/solid-wood-vs-engineered-wood-vs-mdf-doors", "/guides/standard-door-sizes-and-rough-opening-chart", "/markets", "/markets/australia", "/markets/canada", "/markets/canada/custom-interior-wood-doors", "/markets/denmark", "/markets/france", "/markets/germany", "/markets/ireland", "/markets/kuwait", "/markets/new-zealand", "/markets/norway", "/markets/qatar", "/markets/saudi-arabia", "/markets/sweden", "/markets/uae", "/markets/united-kingdom", "/markets/united-states", "/markets/united-states/custom-interior-wood-doors", "/mn", "/mn/home", "/privacy", "/products", "/products/cleanroom-doors", "/products/entrance-doors", "/products/exterior-doors", "/products/exterior-doors/charcoal-panel-entrance-door", "/products/exterior-doors/modern-european-apartment-door", "/products/exterior-doors/smart-steel-entrance-door", "/products/fire-security-doors", "/products/fire-security-doors/architectural-steel-security-entrance-door", "/products/fire-security-doors/fire-rated-steel-security-door", "/products/fire-security-doors/steel-fire-door-for-house", "/products/hospital-doors", "/products/hospital-doors/automatic-hermetic-sliding-door", "/products/hospital-doors/modern-laboratory-door", "/products/hotel-doors", "/products/hotel-doors/french-style-glazed-suite-door", "/products/hotel-doors/hotel-guestroom-door", "/products/hotel-doors/modern-finished-hotel-interior-door", "/products/interior-doors", "/products/interior-doors/modern-pvc-wooden-door", "/products/interior-doors/white-moulded-solid-wood", "/products/school-doors", "/products/school-doors/custom-color-classroom-door", "/products/school-doors/galvanized-steel-school-door", "/products/slab-doors", "/products/wooden-doors", "/products/wooden-doors/classic-french-raised-panel-wooden-interior-door", "/products/wooden-doors/paint-free-brown-wooden-interior-door", "/products/wooden-doors/soundproof-composite-entry-door", "/products/wpc-doors", "/products/wpc-doors/flush-woodgrain-wpc-bedroom-door", "/products/wpc-doors/light-woodgrain-wpc-interior-door", "/products/wpc-doors/modern-grooved-wpc-interior-door", "/products/wpc-doors/modern-prehung-wpc-interior-door", "/products/wpc-doors/moulded-panel-wpc-interior-door", "/products/wpc-doors/taupe-woodgrain-wpc-interior-door", "/products/wpc-doors/waterproof-wpc-interior-door", "/projects", "/quote-request-success", "/resources/door-product-catalog", "/resources/standards-documentation", "/ru/home", "/ru/mezhkomnatnye-dveri", "/solutions/custom-interior-wood-door-projects", "/solutions/door-schedule-quotation", "/solutions/interior-door-supply-packages", "/solutions/saudi-arabia-hotel-apartment-doors", "/us/home", "/us/prehung-interior-door-sets"]);
@@ -91,11 +109,15 @@
     for (const k of ['vf_current_product_page','vf_product_v2']) { try { w.sessionStorage.removeItem(k); } catch (_) {} }
     for (const field of d.querySelectorAll('input[type="hidden"][data-attribution]')) field.value='';
   }
-  function stop() {
+  function stop(next) {
     if (stopped) return;
     const reload = running;
     stopped=true;
     running=false;
+    if (refusalTimer!==undefined) w.clearInterval(refusalTimer);
+    // A buyer can cancel the reload to finish an enquiry.
+    state=next;
+    draw();
     clearAttribution();
     w['ga-disable-G-YQ5DML88Q0']=w['ga-disable-G-GWFSDTTMQL']=true;
     if (reload) {
@@ -115,11 +137,22 @@
       w.location.reload();
     }
   }
-  function sync() {
-    if (stopped || !mounted) return;
-    const next=read();
+  function sync(committed=false) {
+    if (!mounted) return;
+    if (stopped) {
+      if (blocked || committed===true) { state='no'; draw(); }
+      return;
+    }
+    let next=read();
+    // A readable but frozen grant cannot establish permission on a new page.
+    if (next.startsWith('yes')) {
+      if (!canPersist()) blocked=true;
+      next=read();
+    }
+    // The grant itself can fill storage. Undo it if the post-write probe failed.
+    if (committed===true && blocked) return failClosed();
     // A click identifier may be valid for Ads but must not be recorded in an active replay.
-    if (running && (next!==state || !eligible() || (active.size && !optionalPage()))) { stop(); return; }
+    if (running && (next!==state || !eligible() || (active.size && !optionalPage()))) { stop(next); return; }
     state=next;
     draw();
     if (!state.startsWith('yes') || !eligible() || d.prerendering || d.visibilityState!=='visible') return;
@@ -128,6 +161,11 @@
       // No pre-consent event backlog. The original three legacy snippets stay inert.
       w.dataLayer=[];
       running=true;
+      // A failed write raises no storage event in other tabs. If a browser
+      // has no BroadcastChannel, watch for the refusal cookie while active.
+      if (!channel && typeof w.setInterval==='function') {
+        refusalTimer=w.setInterval(()=>{ if (running && read()!==state) sync(); },1500);
+      }
       consent('default',false);
       consent('update',true);
       push({'gtm.start': Date.now(),event:'gtm.js',vf_consent_version:1});
@@ -144,19 +182,50 @@
       push({event,vf_site:'www.visfurn.com',vf_consent_version:1});
     }
   }
-  function save(value) {
-    if (stopped) return;
-    try {
-      w.localStorage.setItem(key,value);
-      w.sessionStorage.removeItem(veto);
-      if (w.localStorage.getItem(key)!==value) throw Error('Choice unavailable');
-    } catch (_) {
-      blocked=true;
-      try { w.sessionStorage.setItem(veto,'1'); } catch (_) {}
-      try { w.localStorage.removeItem(key); } catch (_) {}
-    }
-    if (blocked || value==='no') clearAttribution();
+  let channel, refusalTimer;
+  function blockHere() {
+    blocked=true;
+    try { w.sessionStorage.setItem(veto,'1'); } catch (_) {}
+    clearAttribution();
     sync();
+  }
+  try {
+    if (typeof w.BroadcastChannel==='function') {
+      channel=new w.BroadcastChannel(key);
+      channel.onmessage=e=>{ if (e.data==='block') blockHere(); };
+    }
+  } catch (_) { /* Normal writes still notify peers via storage events. */ }
+  function failClosed() {
+    // No authorization is sent on the channel. Peers can only be switched off.
+    try { d.cookie=refusal+'=1; Path=/; Max-Age=31536000; Secure; SameSite=Lax'; } catch (_) {}
+    try { w.localStorage.removeItem(key); } catch (_) {}
+    blockHere();
+    try { channel?.postMessage('block'); } catch (_) {}
+  }
+  function save(value) {
+    if (stopped && value!=='no') return;
+    try {
+      const local=w.localStorage;
+      if (value==='no' || blocked || muted() || w.sessionStorage.getItem(veto)==='1') {
+        // Supersede stale permission before clearing either refusal marker.
+        local.setItem(key,'no');
+        if (local.getItem(key)!=='no') throw Error('Refusal unavailable');
+      }
+      w.sessionStorage.removeItem(veto);
+      if (w.sessionStorage.getItem(veto)==='1') throw Error('Session refusal remains');
+      if (muted()) {
+        d.cookie=refusal+'=; Path=/; Max-Age=0; Secure; SameSite=Lax';
+        if (muted()) throw Error('Browser refusal remains');
+      }
+      if (value!=='no') {
+        if (!canPersist()) throw Error('Storage unavailable');
+        local.setItem(key,value);
+      }
+      if (local.getItem(key)!==value) throw Error('Choice unavailable');
+      blocked=false;
+    } catch (_) { failClosed(); return; }
+    if (value==='no') clearAttribution();
+    sync(true);
   }
   const language=(d.documentElement.lang || 'en').toLowerCase().split('-')[0];
   const messages = {
@@ -193,8 +262,10 @@
       label.append(' '+text);
       add(root,'br');
     }
+    let decline;
     for (const [i,value] of [[3,'no'],[2,'yes']]) {
       const button=add(root,'button',words[i]);
+      if (value==='no') decline=button;
       button.type='button';
       button.style.cssText='padding:.5rem .85rem;margin:4px;border:1px solid #395568;background:white;color:#152436;cursor:pointer';
       button.addEventListener('click',()=>save(value==='no'?value:value+Object.keys(controls).filter(k=>controls[k].checked).map(k=>'-'+k).join('')));
@@ -203,12 +274,16 @@
     const error=add(root,'p',words[5]); error.setAttribute('role','alert');
     let shown;
     draw=()=>{
-      const signature=state+':'+blocked;
+      const signature=state+':'+blocked+':'+stopped;
       if (shown===signature) return;
       shown=signature;
       error.hidden=!blocked;
       root.open=!state || blocked;
       for (const name of Object.keys(controls)) controls[name].checked=state.split('-').includes(name);
+      // Keep Decline available if a customer stays to finish a quotation.
+      if (stopped) for (const el of root.querySelectorAll?.('button,input') || []) {
+        el.disabled=el!==decline;
+      }
       if (!state || blocked) d.body.prepend(root);
       else (d.querySelector('footer')||d.body).append(root);
     };
