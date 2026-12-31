@@ -82,8 +82,7 @@
       : baseMessage;
     const market = document.documentElement.dataset.marketCountry || '';
     const country = readField('country', anchor) || COUNTRIES[market.toLowerCase().replace(/\s+/g, '-')] || (market.length > 2 ? market : '') || countryFromPath(location.pathname);
-    const params = new URLSearchParams(location.search);
-    const campaign = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'msclkid'].filter(key => params.get(key)).map(key => key + '=' + params.get(key)).join(', ');
+    const campaign = ''; // Attribution belongs in the opted-in site context, not a buyer's outgoing message.
     const product = readField('door_type', anchor) || readField('product_name', anchor) || anchor.dataset.productName || (/^\/products\//.test(location.pathname) ? document.querySelector('main h1, h1')?.textContent : '') || '';
     anchor.href = getUrl({
       message, source: placement(anchor), pageTitle: document.title, pageUrl: location.origin + location.pathname,

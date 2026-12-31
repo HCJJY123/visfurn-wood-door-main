@@ -5,7 +5,17 @@ const header = document.querySelector('[data-header]');
 const isQaInquiry = /^\/(?:contact|quote-request-success)(?:\/index\.html|\.html|\/)?$/.test(window.location.pathname || '') && /(?:^|[?&])vf_qa=1(?:&|$)/.test(window.location.search || '');
 const track = (event, parameters = {}) => {
   if (isQaInquiry) return;
-  window.dataLayer?.push({ event, ...parameters });
+  try {
+    if (!window.vfConsent?.allowed()) return;
+    // Keep free text, destination, identifiers, search parameters and contact details out of analytics.
+    const safe = {event};
+    if (/^(initial_inquiry|engineering_details|homepage_rfq|inline_product_rfq)$/.test(parameters.inquiry_path)) safe.inquiry_path=parameters.inquiry_path;
+    for (const key of ['attachment_pending_email','attachment_fallback','has_upload','gclid_present']) {
+      if (typeof parameters[key]==='boolean') safe[key]=parameters[key];
+    }
+    if (parameters.page === window.location.pathname) safe.page=window.location.pathname;
+    window.dataLayer?.push(safe);
+  } catch (_) { /* Tag failures must never interrupt an RFQ. */ }
 };
 
 document.addEventListener('visfurn:product-action', ({ detail }) => {
@@ -1098,8 +1108,11 @@ setupFloatingActions();
 })();
 
 (() => {
+  const currentPath = window.location.pathname;
+  function attribute() {
+  if (!window.vfConsent?.allowed()) return;
   const params = new URLSearchParams(window.location.search);
-  const storageKey = 'vf_first_landing_context';
+  const storageKey = 'vf_landing_v3';
   const getLocalStorage = () => {
     try {
       return window.localStorage;
@@ -1111,9 +1124,9 @@ setupFloatingActions();
   let session;
   try { session = window.sessionStorage; } catch (error) {}
   const aiSources = ['chatgpt.com', 'chat.openai.com', 'gemini.google.com', 'perplexity.ai', 'claude.ai'];
-  const referrer = document.referrer || '';
+  let referrer='';
+  try { referrer=new URL(document.referrer).origin; } catch (_) {}
   const aiSource = aiSources.find((source) => referrer.includes(source)) || (params.get('utm_source') === 'chatgpt.com' ? 'chatgpt.com' : '');
-  const currentPath = window.location.pathname;
   let firstContext;
 
   try {
@@ -1130,7 +1143,7 @@ setupFloatingActions();
       utm_source: params.get('utm_source') || '',
       utm_medium: params.get('utm_medium') || '',
       utm_campaign: params.get('utm_campaign') || '',
-      gclid: params.get('gclid') || '',
+      gclid: '',
       first_product_page: currentPath.startsWith('/products/') ? currentPath : '',
       first_market_page: document.documentElement.dataset.marketPage || ''
     };
@@ -1138,7 +1151,7 @@ setupFloatingActions();
 
   if (currentPath.startsWith('/products/')) {
     if (!firstContext.first_product_page) firstContext.first_product_page = currentPath;
-    try { session?.setItem('vf_current_product_page', currentPath); } catch (error) {}
+    try { session?.setItem('vf_product_v2', currentPath); } catch (error) {}
   }
   if (document.documentElement.dataset.marketPage && !firstContext.first_market_page) {
     firstContext.first_market_page = document.documentElement.dataset.marketPage;
@@ -1147,16 +1160,20 @@ setupFloatingActions();
 
   let productPage = params.get('product_page') || params.get('source_page') || '';
   if (!productPage) {
-    try { productPage = session?.getItem('vf_current_product_page') || ''; } catch (error) {}
+    try { productPage = session?.getItem('vf_product_v2') || ''; } catch (error) {}
   }
 
   if (aiSource) track('ai_referral_visit', { ai_source: aiSource, landing_page: firstContext.landing_page });
   document.querySelectorAll('[data-attribution]').forEach((field) => {
     const key = field.dataset.attribution;
-    if (key === 'submission_page') field.value = currentPath;
+    if (key === 'gclid') field.value='';
+    else if (key === 'submission_page') field.value = currentPath;
     else if (key === 'product_page') field.value = productPage;
     else field.value = firstContext[key] || '';
   });
+  }
+  if (window.vfConsent?.allowed()) attribute();
+  else window.addEventListener('vf:measure',attribute,{once:true});
   document.querySelectorAll('[data-track="project_rfq_start"]').forEach((link) => link.addEventListener('click', () => track('project_rfq_start', { page: currentPath })));
   const rfq = document.querySelector('#quote-form');
   const upload = rfq?.querySelector('input[type="file"]');
@@ -1192,7 +1209,7 @@ setupFloatingActions();
 (() => {
   if (document.querySelector('script[data-vf-whatsapp-prefill]')) return;
   const script = document.createElement('script');
-  script.src = '/assets/whatsapp-inquiry-20261112.js?v=20261212-rfq-v2';
+  script.src = '/assets/whatsapp-inquiry-20261112.js?v=20261231-permission';
   script.dataset.vfWhatsappPrefill = 'true';
   script.async = false;
   document.head.appendChild(script);
@@ -1319,19 +1336,25 @@ setupFloatingActions();
     } catch (error) {}
   };
   const readAttributionContext = () => {
+    if (!window.vfConsent?.allowed()) return {
+      landing_page:'', first_referrer:'', ai_source:'', utm_source:'', utm_medium:'', utm_campaign:'',
+      gclid:'', market_page:'', first_product_page:'', product_page:pathname, content_cluster:contentCluster
+    };
+    let referrer='';
+    try { referrer=new URL(document.referrer).origin; } catch (_) {}
     let firstCtx = {};
-    try { firstCtx = JSON.parse(window.localStorage?.getItem('vf_first_landing_context') || '{}') || {}; } catch (e) {}
+    try { firstCtx = JSON.parse(window.localStorage?.getItem('vf_landing_v3') || '{}') || {}; } catch (e) {}
     let currentProductPage = pathname;
-    try { currentProductPage = getSessionStorage()?.getItem('vf_current_product_page') || pathname; } catch (e) {}
+    try { currentProductPage = getSessionStorage()?.getItem('vf_product_v2') || pathname; } catch (e) {}
     const urlParams = new URLSearchParams(window.location.search);
     return {
       landing_page: firstCtx.landing_page || pathname,
-      first_referrer: firstCtx.first_referrer || document.referrer || '',
+      first_referrer: firstCtx.first_referrer || referrer,
       ai_source: firstCtx.ai_source || '',
       utm_source: firstCtx.utm_source || urlParams.get('utm_source') || '',
       utm_medium: firstCtx.utm_medium || urlParams.get('utm_medium') || '',
       utm_campaign: firstCtx.utm_campaign || urlParams.get('utm_campaign') || '',
-      gclid: firstCtx.gclid || urlParams.get('gclid') || '',
+      gclid: '',
       market_page: firstCtx.first_market_page || document.documentElement.dataset.marketPage || '',
       first_product_page: firstCtx.first_product_page || pathname,
       product_page: currentProductPage || pathname,
@@ -1386,7 +1409,7 @@ setupFloatingActions();
       requirements: String(fd.get('requirements') || '').trim() || `Interested in ${pageTitle}`,
       product_slug: productSlug,
       product_name: pageTitle,
-      product_url: window.location.href,
+      product_url: window.location.origin + pathname,
       source_page: pathname,
       submission_page: pathname,
       inquiry_path: isHome ? 'homepage_rfq' : 'inline_product_rfq',

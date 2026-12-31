@@ -88,16 +88,19 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
   });
   let htmlPages = 0;
   if (mode === 'static') {
+    const { withPermissions } = require("./marketing-consent.cjs");
     const files = await walk(root, (file) => !path.relative(root, file).split(path.sep).some((part) => part.startsWith('.') || ['docs', 'scripts', 'performance', 'src'].includes(part)) && !/package(?:-lock)?\.json$|vercel\.json$/.test(file));
+    if (files.some(f => ["privacy.html","privacy/index.html"].includes(path.relative(root,f)))) throw Error("Review existing privacy route");
+    await fs.copyFile(path.join(__dirname,"vf-privacy.html"),path.join(outputRoot,"privacy.html"));
     const imageInfo = Object.fromEntries(images.map((image) => [image.src, image]));
     // Refresh the shared controls and both styles together, including JS-loaded styles.
     const digest = crypto.createHash('sha256');
-    for (const asset of ['assets/main.js', 'assets/global-ui.css', 'assets/css/conversion-funnel.css', 'assets/door-media.css', 'assets/door-media.js']) {
+    for (const asset of ['assets/main.js', 'assets/factory-films.js', 'assets/whatsapp-inquiry-20261112.js', 'assets/product-source-context.js', 'assets/global-ui.css', 'assets/css/conversion-funnel.css', 'assets/door-media.css', 'assets/door-media.js']) {
       digest.update(await fs.readFile(path.join(root, asset)));
     }
     const uiVersion = digest.digest('hex').slice(0, 12);
     const versionUI = source => source.replace(
-      /(\b(?:src|href)\s*=\s*["']\/assets\/(?:main\.js|global-ui\.css|css\/conversion-funnel\.css))(?:\?v=[\w.-]+)?(?=["'])/g,
+      /(\b(?:src|href)\s*=\s*["']\/assets\/(?:main\.js|whatsapp-inquiry-20261112\.js|product-source-context\.js|factory-films\.js|global-ui\.css|css\/conversion-funnel\.css))(?:\?v=[\w.-]+)?(?=["'])/g,
       '$1?v=' + uiVersion
     );
     for (const file of files) {
@@ -125,7 +128,7 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
         const mediaUI = '<link rel="stylesheet" href="/assets/door-media.css?v=' + uiVersion + '">' +
           '<script defer src="/assets/door-media.js?v=' + uiVersion + '"></script>';
         html = html.replace(/<\/head>/i, mediaUI + '</head>');
-        await fs.writeFile(target, html);
+        await fs.writeFile(target, withPermissions(html));
         htmlPages++;
       }
       else if (file === path.join(root, 'assets', 'main.js')) {
