@@ -28,7 +28,7 @@ function profile(value='yes-ads-replay') {
       for(const peer of peers) if(peer!==this)peer.onmessage({data:value});
     }
   }
-  function page() {
+  function page({path='/products/wpc-doors',referrer='',lang='en',debug=false}={}) {
     const nodes=[],handlers={},session=new Map(),log=[];
     function on(name,fn){handlers[name]=fn;}
     function el(tag){
@@ -38,17 +38,17 @@ function profile(value='yes-ads-replay') {
       nodes.push(node);
       return node;
     }
-    const document={referrer:'',readyState:'complete',visibilityState:'visible',documentElement:{lang:'en'},
+    const document={referrer,readyState:'complete',visibilityState:'visible',documentElement:{lang},
       createElement:el,getElementById(){},querySelector(){},querySelectorAll:()=>[],addEventListener:on,
       head:{append(n){log.push(n.tag);}},body:el('body'),
-      get cookie(){if(flags.noCookieRead)throw Error('inaccessible');return cookie;},
+      get cookie(){if(flags.noCookieRead)throw Error('inaccessible');return debug?'gtm_debug=1':cookie;},
       set cookie(v){
         if(flags.noCookies)throw Error('cookies disabled');
         if(flags.ignoreCookie)return;
         assert.match(v,/^__Host-vf_measurement_blocked=(?:1)?; Path=\/; Max-Age=\d+; Secure; SameSite=Lax$/);
         cookie=v.includes('Max-Age=0;')?'':v.split(';')[0];
       }};
-    const window={location:new URL('https://www.visfurn.com/products/wpc-doors'),navigator:{},
+    const window={location:new URL(path,'https://www.visfurn.com'),navigator:{},
       get localStorage(){if(flags.noAccess)throw Error('inaccessible');return localStorage;},
       sessionStorage:{getItem:k=>session.get(k)??null,setItem:(k,v)=>session.set(k,v),
         removeItem(k){if(flags.noSessionDelete && k===veto)throw Error('unavailable');session.delete(k);}},
@@ -152,4 +152,60 @@ test('after a cancelled reload, the customer can still withdraw all remaining pe
   assert.equal(p.saved.get(key),'yes-ads');assert.ok(!a.buttons[0].disabled);
   a.deny();assert.equal(p.saved.get(key),'no');assert.deepEqual(p.page().log,[]);
   assert.equal(a.events('vf_clarity_opt_out'),1);assert.ok(a.checks.every(n=>!n.checked));
+});
+
+test('measurement, replay and ad storage cannot grant company identification',()=>{
+  for(const value of [null,'no','yes','yes-ads','yes-replay','yes-ads-replay']){
+    const a=profile(value).page();
+    assert.equal(a.checks[2].checked,false);
+    assert.equal(a.events('vf_b2b_opt_in'),0);
+  }
+});
+test('separate permission is optional and dispatched once for each reviewed language',()=>{
+  for(const lang of ['en','ar','fr','es','pt','ru','mn']){
+    const a=profile(null).page({lang});
+    a.checks.at(-1).checked=true;
+    a.allow();a.handlers.pageshow();a.handlers.visibilitychange();
+    assert.equal(a.events('vf_b2b_opt_in'),1);
+    assert.equal(a.window.vfConsent.extra('company'),true);
+    assert.equal(a.window.vfConsent.ads(),false);
+    assert.equal(a.replay(),false);
+  }
+});
+test('company guard excludes private pages, sensitive referrers, click identifiers and QA',()=>{
+  const p=profile('yes-ads-company');
+  for(const path of ['/contact','/contact.html','/privacy','/quote-request-success','/thank-you',
+    '/products/wpc-doors#quote-form','/products/wpc-doors?gclid=sample','/products/wpc-doors?debug=1',
+    'https://www.renoflor.cc/']){
+    assert.equal(p.page({path}).events('vf_b2b_opt_in'),0);
+  }
+  assert.equal(p.page({referrer:'https://www.visfurn.com/contact'}).events('vf_b2b_opt_in'),0);
+  assert.equal(p.page({debug:true}).events('vf_b2b_opt_in'),0);
+  assert.equal(p.page({path:'/products/wpc-doors?utm_source=google&utm_medium=cpc'}).events('vf_b2b_opt_in'),1);
+});
+test('inline RFQ stops the vendor before input without reading answers or reloading',()=>{
+  const a=profile('yes-replay-company').page();
+  let stops=0;
+  a.window.ldfdr={optOut(){stops++;}};
+  const target={form:{},get value(){throw Error('unexpected field access');}};
+  a.handlers.focusin({target});a.handlers.input({target});a.handlers.submit({target});
+  a.handlers.pageshow();
+  assert.equal(stops,1);
+  assert.equal(a.events('vf_b2b_opt_in'),1);
+  assert.equal(a.events('vf_b2b_opt_out'),1);
+  assert.equal(a.window.vfConsent.extra('company'),false);
+  assert.equal(a.replay(),true);
+  assert.deepEqual(a.log,['script']);
+});
+test('late tag and cross-tab revocation are independently denied',()=>{
+  const p=profile('yes-company'), a=p.page(), b=p.page();
+  let stops=0;
+  b.window.ldfdr={optOut(){stops++;}};
+  a.deny();b.handlers.storage({key});
+  for(const tab of [a,b]){
+    assert.equal(tab.window.vfConsent.extra('company'),false);
+    assert.equal(tab.events('vf_b2b_opt_out'),1);
+    assert.ok(tab.log.includes('reload'));
+  }
+  assert.equal(stops,1);
 });

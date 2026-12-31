@@ -129,13 +129,16 @@ async function chooseConsent(page,calls,choice,expected) {
     assert.equal(await ui.evaluate(e=>e.open),true);
     const ads=ui.getByRole('checkbox',{name:/Google Ads/});
     const replay=ui.getByRole('checkbox',{name:/Microsoft Clarity/});
-    assert.equal(await ui.getByRole('checkbox').count(),2);
+    const company=ui.getByRole('checkbox',{name:/Leadfeeder/});
+    assert.equal(await ui.getByRole('checkbox').count(),3);
+    assert.equal(await company.isChecked(),false);
     assert.equal(await ads.isChecked(),false);
     assert.equal(await replay.isChecked(),false);
     if(choice==='ads') await ads.check();
     if(choice==='replay') await replay.check();
+    if(choice==='company') await company.check();
     if(choice==='decline') await ui.getByRole('button',{name:'Decline all'}).click();
-    if(choice==='analytics'||choice==='ads'||choice==='replay') await ui.getByRole('button',{name:'Allow measurement'}).click();
+    if(['analytics','ads','replay','company'].includes(choice)) await ui.getByRole('button',{name:'Allow measurement'}).click();
     assert.equal(await page.evaluate(()=>window.vfConsent.allowed()),expected);
     assert.equal(await page.evaluate(()=>window.vfConsent.ads()),expected&&choice==='ads');
   }
@@ -148,7 +151,12 @@ async function chooseConsent(page,calls,choice,expected) {
     storage:localStorage.getItem('vf_landing_v3')||''
   }));
   assert.equal(snapshot.events.filter(n=>n==='gtm.js').length,Number(expected));
-  assert.equal(snapshot.events.includes('vf_b2b_opt_in'),false);
+  const companyAllowed=choice==='company' && new URL(page.url()).pathname==='/products/wpc-doors';
+  assert.equal(snapshot.events.filter(n=>n==='vf_b2b_opt_in').length,Number(companyAllowed));
+  if(choice==='company'){
+    assert.equal(await page.evaluate(()=>window.vfConsent.extra('company')),companyAllowed);
+    await page.evaluate(()=>{window.__companyStops=0;window.ldfdr={optOut(){window.__companyStops++;}};});
+  }
   assert.equal(snapshot.events.filter(n=>n==='vf_clarity_opt_in').length,Number(choice==='replay'));
   if(choice==='replay') {
     assert.equal(await page.locator('body').getAttribute('data-clarity-mask'),'true');
@@ -204,6 +212,11 @@ async function checkConsentSubmission(browser,base,report,viewport,scenario) {
       },{once:true});
     });
     await form.locator('[name="name"]').fill('offline-buyer');
+    if(choice==='company'){
+      assert.equal(await page.evaluate(()=>window.vfConsent.extra('company')),false);
+      assert.equal(await page.evaluate(()=>window.__companyStops),Number(!main));
+      assert.equal(await page.evaluate(()=>window.vfConsent.allowed()),true);
+    }
     await form.locator('[name="buyer_contact"]').fill('fixture@example.com');
     await form.locator('[name="country"]').fill('FixtureLand');
     await form.locator('[name="requirements"]').fill('sample memo');
@@ -322,6 +335,8 @@ async function checkConsentSubmission(browser,base,report,viewport,scenario) {
         {label:'declined',route:'/contact',query:campaign,choice:'decline',expected:false,source:''},
         {label:'email',route:'/contact',query:campaign,choice:'analytics',expected:true,source:'outreach'},
         {label:'replay',route:'/contact',query:campaign,choice:'replay',expected:true,source:'outreach'},
+        {label:'company_excluded_contact',route:'/contact',query:campaign,choice:'company',expected:true,source:'outreach'},
+        {label:'company_inline',route:'/products/wpc-doors',query:campaign,choice:'company',expected:true,source:'outreach'},
         {label:'no_ads',route:'/contact',query:click,choice:'analytics',expected:false,source:''},
         {label:'ads',route:'/contact',query:click,choice:'ads',expected:true,source:'google'},
         {label:'inline_ads',route:'/products/wpc-doors',query:click,choice:'ads',expected:true,source:'google'},
