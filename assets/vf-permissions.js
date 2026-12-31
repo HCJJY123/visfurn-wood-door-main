@@ -1,8 +1,8 @@
-// VISFURN only. Offer replay as a separate unchecked choice. GTM owns the provider loader.
+// VISFURN only. Separate unchecked choices for replay and company identification. GTM owns the provider loader.
 (() => {
   'use strict';
   const w = window, d = document, loc = w.location;
-  const FEATURES = { replay: true, company: false };
+  const FEATURES = { replay: true, company: true };
   const key = 'vf_measurement_20261231_v1', veto = key+'_blocked';
   const host = 'https://www.visfurn.com';
   if (w.vfConsent || w.top !== w.self || loc.origin !== host || w.navigator.webdriver ||
@@ -91,8 +91,46 @@
     return language==='en' && suitable(true) && cleanReferrer() &&
       !/\/(?:quote-request-success|thank-you|receipt|privacy)(?:$|[/.])/i.test(loc.pathname);
   }
+  // No form answers, link targets, free text or advertising IDs in this gate.
+  const companyLabels={
+    en:'Also allow Leadfeeder cookies and use of my IP address and pages viewed to identify my organisation for business follow-up',
+    ar:'أسمح أيضًا لـ Leadfeeder باستخدام ملفات تعريف الارتباط وعنوان IP والصفحات التي أزورها لتحديد مؤسستي بهدف المتابعة التجارية',
+    es:'Permitir también que Leadfeeder use cookies, mi dirección IP y las páginas visitadas para identificar a mi organización con fines de seguimiento comercial',
+    fr:'Autoriser aussi Leadfeeder à utiliser des cookies, mon adresse IP et les pages consultées pour identifier mon entreprise à des fins de suivi commercial',
+    pt:'Permitir também que o Leadfeeder use cookies, meu endereço IP e as páginas visitadas para identificar minha empresa para contato comercial',
+    ru:'Также разрешаю Leadfeeder использовать файлы cookie, мой IP-адрес и сведения о просмотренных страницах для определения моей организации и деловой связи с ней',
+    mn:'Leadfeeder-д күүки, миний IP хаяг болон үзсэн хуудсуудыг ашиглан байгууллагыг минь тодорхойлж, бизнесийн зорилгоор холбоо барихыг мөн зөвшөөрч байна'
+  };
+  let companyPaused=false;
+  const privatePath=/\/(?:contact|quote-request-success|thank-you|receipt|privacy)(?:$|[/.])/i;
+  function companyPage() {
+    try {
+      return !companyPaused && Object.hasOwn(companyLabels,language) && loc.origin===host &&
+        !loc.username && !loc.password && suitable(true) && cleanReferrer() &&
+        !privatePath.test(loc.pathname) && (!d.referrer || !privatePath.test(new URL(d.referrer).pathname)) &&
+        (!loc.hash || !/quote|rfq|contact|inquiry|form|attachment/i.test(loc.hash)) &&
+        [...new URLSearchParams(loc.search).keys()].every(k=>Object.hasOwn(campaigns,k)) &&
+        !/(?:^|;\s*)(?:__TAG_ASSISTANT|gtm_preview|gtm_debug)=/i.test(d.cookie || '') &&
+        !d.querySelector('#quote-form,[data-attachment-fallback-notice],form:not(.vf-inline-rfq__form)');
+    } catch (_) { return false; }
+  }
+  function pauseCompany() {
+    companyPaused=true;
+    if (!active.delete('company')) return;
+    try { w.ldfdr?.optOut?.(); } catch (_) { /* Never interrupt the quote. */ }
+    push({event:'vf_b2b_opt_out'});
+  }
+  // The inline RFQ is inserted dynamically. Deny even a delayed GTM callback
+  // before the first interaction, without inspecting fields or reloading.
+  function guardQuote(e) {
+    if (e.target?.form || e.target?.closest?.('form,[data-vf-inline-rfq]')) pauseCompany();
+  }
+  for (const event of ['focusin','pointerdown','beforeinput','change','submit','drop','paste']) {
+    d.addEventListener(event,guardQuote,true);
+  }
   function extra(name) {
-    return !!FEATURES[name] && allowed() && optionalPage() && state.split('-').includes(name) &&
+    return !!FEATURES[name] && allowed() &&
+      (name==='company' ? companyPage() : optionalPage()) && state.split('-').includes(name) &&
       !d.prerendering && d.visibilityState==='visible';
   }
   function push(event) {
@@ -129,6 +167,7 @@
         policy.content="connect-src 'self' https://formspree.io; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; frame-src 'none'";
         d.head.append(policy);
       } catch (_) { /* Denial and reload still take priority. */ }
+      if (active.has('company')) pauseCompany();
       consent('update',false);
       for (const name of active) push({event:'vf_'+(name==='company'?'b2b':'clarity')+'_opt_out'});
       try { w.clarity?.('consentv2',{analytics_Storage:'denied',ad_Storage:'denied'}); } catch (_) {}
@@ -152,7 +191,8 @@
     // The grant itself can fill storage. Undo it if the post-write probe failed.
     if (committed===true && blocked) return failClosed();
     // A click identifier may be valid for Ads but must not be recorded in an active replay.
-    if (running && (next!==state || !eligible() || (active.size && !optionalPage()))) { stop(next); return; }
+    if (active.has('company') && !companyPage()) pauseCompany();
+    if (running && (next!==state || !eligible() || (active.has('replay') && !optionalPage()))) { stop(next); return; }
     state=next;
     draw();
     if (!state.startsWith('yes') || !eligible() || d.prerendering || d.visibilityState!=='visible') return;
@@ -253,9 +293,8 @@
     title.style.cursor='pointer';
     add(root,'p',words[1]);
     const controls={};
-    for (const [name,text] of [['ads',words[6]],['replay','Also allow Microsoft Clarity cookies, heatmaps and session replay'],['company','Leadfeeder by Dealfront uses IP, network and pages viewed to identify organisations for B2B follow-up']]) {
-      // Additional options stay off outside English until translated and reviewed.
-      if (name!=='ads' && (!FEATURES[name] || language!=='en')) continue;
+    for (const [name,text] of [['ads',words[6]],['replay','Also allow Microsoft Clarity cookies, heatmaps and session replay'],['company',companyLabels[language]]]) {
+      if (name!=='ads' && (!FEATURES[name] || !text || (name==='replay' && language!=='en'))) continue;
       const label=add(root,'label');
       controls[name]=add(label,'input');
       controls[name].type='checkbox';
@@ -299,7 +338,7 @@
   w.addEventListener('popstate',sync);
   d.addEventListener('visibilitychange',sync);
   d.addEventListener('prerenderingchange',sync);
-  d.addEventListener('input', e=>{if(e.target?.form && e.isTrusted) dirty=true;},true);
+  d.addEventListener('input', e=>{guardQuote(e);if(e.target?.form && e.isTrusted) dirty=true;},true);
   if (d.readyState==='loading') d.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();
 })();
