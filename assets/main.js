@@ -3,7 +3,36 @@ document.documentElement.classList.add('js-enabled');
 const header = document.querySelector('[data-header]');
 // Explicit QA URL is restricted to contact and its receipt, not ordinary visitor sessions.
 const isQaInquiry = /^\/(?:contact|quote-request-success)(?:\/index\.html|\.html|\/)?$/.test(window.location.pathname || '') && /(?:^|[?&])vf_qa=1(?:&|$)/.test(window.location.search || '');
-const track = (event, parameters = {}) => {
+// Only a confirmed request may advance to the receipt. A tag callback is not
+// evidence of delivery. Keep navigation independent of blocked or late GTM.
+const receiptWaitMs = 750;
+const receiptGate = () => {
+  let finished = false;
+  let navigate;
+  const complete = () => {
+    if (finished) return;
+    finished = true;
+    if (navigate) navigate();
+  };
+  return {
+    complete,
+    redirect(queued, action) {
+      if (!queued || finished) {
+        finished = true;
+        window.setTimeout(action, 0);
+        return;
+      }
+      navigate = action;
+      window.setTimeout(complete, receiptWaitMs);
+    }
+  };
+};
+const confirmedReceipt = (response, data) =>
+  response.ok && !response.redirected && !!data && typeof data === 'object' && !Array.isArray(data) &&
+  (data.ok === true || (typeof data.next === 'string' && data.next.trim().length > 0)) &&
+  (!('ok' in data) || data.ok === true) && (!('success' in data) || data.success === true) &&
+  !('error' in data) && !('errors' in data) && !('resubmitKey' in data);
+const track = (event, parameters = {}, onProcessed) => {
   if (isQaInquiry) return;
   try {
     if (!window.vfConsent?.allowed()) return;
@@ -14,7 +43,13 @@ const track = (event, parameters = {}) => {
       if (typeof parameters[key]==='boolean') safe[key]=parameters[key];
     }
     if (parameters.page === window.location.pathname) safe.page=window.location.pathname;
-    window.dataLayer?.push(safe);
+    if (event === 'form_submit_success' && typeof onProcessed === 'function') {
+      safe.eventCallback = onProcessed;
+      safe.eventTimeout = receiptWaitMs;
+    }
+    if (typeof window.dataLayer?.push !== 'function') return false;
+    window.dataLayer.push(safe);
+    return true;
   } catch (_) { /* Tag failures must never interrupt an RFQ. */ }
 };
 
@@ -439,19 +474,20 @@ if (quoteForm) {
         });
       }
 
-      const result = await response.json().catch(() => ({}));
+      const result = await response.json().catch(() => null);
 
-      if (!response.ok) {
-        const details = Array.isArray(result.errors)
+      if (!confirmedReceipt(response, result)) {
+        const details = Array.isArray(result?.errors)
           ? result.errors.map((error) => error.message).filter(Boolean).join(' ')
           : '';
         const statusHint = response.status === 429
           ? 'Too many requests right now. Please wait a moment and try again.'
-          : (details || `Request could not be completed (HTTP ${response.status || 'error'}).`);
+          : (details || (response.ok ? 'Submission could not be confirmed.' : `Request could not be completed (HTTP ${response.status || 'error'}).`));
         throw new Error(statusHint);
       }
 
       quoteForm.reset();
+      if (attemptField) attemptField.value = attemptId;
       if (fileName) fileName.textContent = 'No file chosen';
       const escapeStatusHtml = (str) => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const receiptUrl = new URL('/quote-request-success', window.location.origin);
@@ -461,7 +497,8 @@ if (quoteForm) {
       const successEventContext = usedAttachmentFallback
         ? { ...submissionContext, attachment_fallback: true, attachment_pending_email: true }
         : submissionContext;
-      track('form_submit_success', successEventContext);
+      const receipt = usedAttachmentFallback ? null : receiptGate();
+      const queued = track('form_submit_success', successEventContext, receipt?.complete);
       if (marketParameters) track('market_quote_submit_success', marketParameters);
 
       if (usedAttachmentFallback && attachedFile) {
@@ -477,7 +514,8 @@ if (quoteForm) {
         }
       } else {
         setFormStatus('Thank you. Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting you now…', 'success');
-        window.setTimeout(() => {
+        receipt.redirect(queued, () => {
+          if (attemptField && attemptField.value !== attemptId) return;
           try {
             window.location.replace(thankYouUrl);
           } catch (redirectError) {
@@ -486,8 +524,9 @@ if (quoteForm) {
               bindNewInquiryTriggers();
             }
           }
-        }, 50);
+        });
         window.setTimeout(() => {
+          if (attemptField && attemptField.value !== attemptId) return;
           if (window.location.pathname === '/quote-request-success' || !status || status.dataset.state !== 'success') return;
           status.innerHTML = `Your inquiry was submitted successfully. <a href="${thankYouUrl}">Open the confirmation page</a> or <button type="button" class="vf-inline-rfq__reset" data-vf-quote-new-inquiry="true">start a new inquiry</button>.`;
           bindNewInquiryTriggers();
@@ -1466,10 +1505,10 @@ setupFloatingActions();
       } else {
         resp = await fetch(inlineForm.action, {method:'POST',body:JSON.stringify(payload),headers:{'Content-Type':'application/json',Accept:'application/json'}});
       }
-      const resJson = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        const msg = Array.isArray(resJson.errors) ? resJson.errors.map((e) => e.message).filter(Boolean).join(' ') : '';
-        throw new Error(resp.status === 429 ? 'Too many requests; please retry shortly.' : (msg || `HTTP ${resp.status || 'error'}`));
+      const resJson = await resp.json().catch(() => null);
+      if (!confirmedReceipt(resp, resJson)) {
+        const msg = Array.isArray(resJson?.errors) ? resJson.errors.map((e) => e.message).filter(Boolean).join(' ') : '';
+        throw new Error(resp.status === 429 ? 'Too many requests; please retry shortly.' : (msg || (resp.ok ? 'Submission could not be confirmed.' : `HTTP ${resp.status || 'error'}`)));
       }
       recordConfirmedId(attemptId);
       inlineForm.reset();
@@ -1477,7 +1516,8 @@ setupFloatingActions();
       syncInlineWaHref();
       inlineStatus.dataset.state = 'success';
       inlineStatus.textContent = 'Thank you! Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting…';
-      track('form_submit_success', {...submissionContext, ...(attachmentFallback ? {attachment_fallback:true,attachment_pending_email:true} : {})});
+      const receipt = attachmentFallback ? null : receiptGate();
+      const queued = track('form_submit_success', {...submissionContext, ...(attachmentFallback ? {attachment_fallback:true,attachment_pending_email:true} : {})}, receipt?.complete);
       if (marketParameters) track('market_quote_submit_success', marketParameters);
       if (attachmentFallback) {
         inlineStatus.dataset.state = 'partial-success';
@@ -1487,7 +1527,8 @@ setupFloatingActions();
         return;
       }
       const thankYou = new URL('/quote-request-success', window.location.origin).href;
-      window.setTimeout(() => {
+      receipt.redirect(queued, () => {
+        if (inlineAttemptField && inlineAttemptField.value !== attemptId) return;
         try {
           window.location.replace(thankYou);
         } catch (e) {
@@ -1498,7 +1539,7 @@ setupFloatingActions();
             inlineStatus.textContent = 'Ready for a new inquiry · Requests are sent to Rose at rose@visfurn.com.';
           });
         }
-      }, 120);
+      });
     } catch (err) {
       inlineStatus.dataset.state = 'error';
       inlineStatus.textContent = `Could not submit automatically (${err.message}). Your details remain in the form — please retry, email rose@visfurn.com, or chat on WhatsApp.`;
