@@ -20,7 +20,7 @@ function visit(referrer, consent='yes', query='') {
   const window = {
     navigator:{},addEventListener:on,dispatchEvent(){},
     location:new URL('https://www.visfurn.com/contact'+query),
-    localStorage:{getItem:k=>saved.get(k),removeItem:k=>saved.delete(k)},sessionStorage:{getItem(){},removeItem(){}},
+    localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},sessionStorage:{getItem(){},removeItem(){}},
   };
   window.location.reload=()=>facts.push('reload');
   window.self=window.top=window;
