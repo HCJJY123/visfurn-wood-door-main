@@ -1,9 +1,9 @@
 (() => {
   const pushEvent = (event, params) => {
-    (window.dataLayer ||= []).push({ event, ...params });
-    if (typeof window.gtag === 'function') {
-      try { window.gtag('event', event, params); } catch (_) {}
-    }
+    // v14 tag #19 still sends to an unverified legacy measurement ID.
+    const videoDestinationVerified = false;
+    if (!videoDestinationVerified || !window.vfConsent?.allowed()) return;
+    try { window.dataLayer?.push({ event, ...params }); } catch (_) {}
   };
   const send = (action, id, extra = {}) => {
     const base = {

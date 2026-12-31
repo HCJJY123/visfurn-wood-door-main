@@ -55,7 +55,7 @@
   const readField = (name, anchor) => {
     const localForm = anchor?.closest('form, [data-vf-inline-rfq]');
     const localVal = localForm?.querySelector('[name="' + name + '"]')?.value;
-    if (localVal) return localVal;
+    if (localForm) return localVal || '';
     return document.querySelector('#quote-form [name="' + name + '"]')?.value
       || document.querySelector('[data-vf-inline-rfq] [name="' + name + '"]')?.value
       || '';
@@ -72,33 +72,48 @@
   function prepare(anchor) {
     let url;
     try { url = new URL(anchor.href, location.origin); } catch { return; }
-    if (url.origin !== 'https://wa.me' || url.pathname !== '/' + PHONE) return;
-    const previous = originals.get(anchor);
-    const original = previous && previous.applied === anchor.href ? previous.original : anchor.href;
-    const baseMessage = new URL(original).searchParams.get('text') || '';
+    if (url.origin !== 'https://wa.me' || url.username || url.password || url.pathname !== '/' + PHONE) return false;
+    // The DOM shows the destination only. Never put a buyer's answers into a
+    // hyperlink visible to automatic outbound-click or GTM Click URL listeners.
+    const destination = url.origin + url.pathname;
+    if (url.href !== destination || !originals.has(anchor)) {
+      originals.set(anchor, url.searchParams.get('text') || '');
+      if (url.href !== destination) anchor.href = destination;
+    }
+    return true;
+  }
+  function draft(anchor) {
+    const baseMessage = (originals.get(anchor) || '').split(/\n\n--- Attribution ---/)[0];
     const inlineNotes = readField('requirements', anchor);
     const message = inlineNotes && !baseMessage.includes(inlineNotes)
-      ? (baseMessage ? baseMessage + '\n' + inlineNotes : inlineNotes)
+      ? (baseMessage ? baseMessage + '\n\nAdditional request: ' + inlineNotes : inlineNotes)
       : baseMessage;
     const market = document.documentElement.dataset.marketCountry || '';
     const country = readField('country', anchor) || COUNTRIES[market.toLowerCase().replace(/\s+/g, '-')] || (market.length > 2 ? market : '') || countryFromPath(location.pathname);
-    const params = new URLSearchParams(location.search);
-    const campaign = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'msclkid'].filter(key => params.get(key)).map(key => key + '=' + params.get(key)).join(', ');
+    const campaign = ''; // Attribution belongs in the opted-in site context, not a buyer's outgoing message.
     const product = readField('door_type', anchor) || readField('product_name', anchor) || anchor.dataset.productName || (/^\/products\//.test(location.pathname) ? document.querySelector('main h1, h1')?.textContent : '') || '';
-    anchor.href = getUrl({
+    return getUrl({
       message, source: placement(anchor), pageTitle: document.title, pageUrl: location.origin + location.pathname,
       intent: anchor.dataset.whatsappIntent || 'request_door_quote', campaign, product, quantity: readField('quantity', anchor),
       size: readField('size_information', anchor), wallThickness: readField('wall_thickness', anchor), scope: readField('supply_scope', anchor),
       hardware: readField('frame_hardware_requirements', anchor), finish: readField('finish_state', anchor),
       country: [country, readField('destination_port', anchor)].filter(Boolean).join(' / '), date: readField('expected_purchase_date', anchor),
     });
-    originals.set(anchor, { original, applied: anchor.href });
   }
   window.visfurnWhatsAppPrefill.prepare = prepare;
   document.querySelectorAll('a[href*="wa.me/"]').forEach(prepare);
   function handle(event) {
     const anchor = event.target instanceof Element ? event.target.closest('a') : null;
-    if (anchor) prepare(anchor);
+    if (!anchor || !prepare(anchor)) return;
+    if (!event.isTrusted || event.defaultPrevented || !event.cancelable) return;
+    if (!((event.type === 'click' && event.button === 0) ||
+          (event.type === 'auxclick' && event.button === 1))) return;
+    // Keep the user's synchronous activation and normal click propagation.
+    // A missing or throwing opener leaves the public link available.
+    try {
+      window.open(draft(anchor), '_blank', 'noopener,noreferrer');
+      event.preventDefault();
+    } catch { /* Native fallback contains no private details. */ }
   }
   ['pointerdown', 'focusin', 'click', 'auxclick'].forEach(name => document.addEventListener(name, handle, true));
 })();
