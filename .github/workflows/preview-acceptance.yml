@@ -192,7 +192,7 @@ jobs:
             const page = await context.newPage();
             await visit(page, '/contact?gclid=TESTGCLID123');
             const values = await page.$$eval('input', els => els.filter(e => /gclid/i.test(e.name + ' ' + e.id)).map(e => e.value));
-            if (!values.includes('TESTGCLID123')) throw new Error('Missing mock GCLID');
+            if (!values.length || values.some(value => value !== '')) throw new Error('Preview must retain empty GCLID fields without consent');
             await b.close();
           })().catch(() => { console.error('BLOCKED preview browser or attribution check failed'); process.exit(1); });
           EOF2
