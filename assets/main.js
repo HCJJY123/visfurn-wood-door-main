@@ -1248,7 +1248,7 @@ setupFloatingActions();
 (() => {
   if (document.querySelector('script[data-vf-whatsapp-prefill]')) return;
   const script = document.createElement('script');
-  script.src = '/assets/whatsapp-inquiry-20261112.js?v=20261231-permission';
+  script.src = '/assets/whatsapp-inquiry-20261112.js?v=20261231-click';
   script.dataset.vfWhatsappPrefill = 'true';
   script.async = false;
   document.head.appendChild(script);
@@ -1281,15 +1281,14 @@ setupFloatingActions();
   section.className = 'vf-inline-rfq';
   section.dataset.vfInlineRfq = 'true';
   section.setAttribute('aria-labelledby', 'vf-inline-rfq-title');
-  const buildInlineWaHref = (country = '', quantity = '', notes = '') => {
+  const buildInlineWaHref = () => {
     const lines = [
       'Hello VISFURN, I would like a quote for a door project.',
       '',
       `Door type / application: ${pageTitle}`,
-      `Quantity (sets): ${String(quantity || '').trim()}`,
-      `Destination country / port: ${String(country || '').trim()}`,
+      'Quantity (sets):',
+      'Destination country / port:',
     ];
-    if (String(notes || '').trim()) lines.push('', `Additional request: ${String(notes).trim()}`);
     lines.push('', 'Please share a quotation with the supply scope, sample options and production lead time. Thank you.');
     lines.push('', '--- Attribution ---', 'Source: inline_rfq_whatsapp', `Page: ${pageTitle}`, 'Intent: request_door_quote', `URL: ${window.location.origin}${pathname}`);
     return `https://wa.me/8618830278977?text=${encodeURIComponent(lines.join('\n'))}`;
@@ -1331,22 +1330,11 @@ setupFloatingActions();
   attachLeadValidation(inlineForm);
   const inlineStatus = section.querySelector('.vf-inline-rfq__status');
   const inlineSubmit = section.querySelector('button[type="submit"]');
-  const inlineWaLink = section.querySelector('a.vf-inline-rfq__wa');
   const inlineAttemptField = inlineForm.querySelector('input[name="submission_attempt_id"]');
   const confirmedIdsKey = 'vf_confirmed_quote_submission_ids';
   const confirmedIdsMemory = new Set();
   let started = false;
   let busy = false;
-
-  const syncInlineWaHref = () => {
-    if (!inlineWaLink) return;
-    const country = inlineForm.querySelector('[name="country"]')?.value || '';
-    const quantity = inlineForm.querySelector('[name="quantity"]')?.value || '';
-    const notes = inlineForm.querySelector('[name="requirements"]')?.value || '';
-    inlineWaLink.href = buildInlineWaHref(country, quantity, notes);
-  };
-  inlineForm.addEventListener('input', syncInlineWaHref);
-  inlineForm.addEventListener('change', syncInlineWaHref);
 
   const createAttemptId = () => {
     if (window.crypto?.randomUUID) return window.crypto.randomUUID();
@@ -1513,7 +1501,6 @@ setupFloatingActions();
       recordConfirmedId(attemptId);
       inlineForm.reset();
       if (inlineAttemptField) inlineAttemptField.value = attemptId;
-      syncInlineWaHref();
       inlineStatus.dataset.state = 'success';
       inlineStatus.textContent = 'Thank you! Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting…';
       const receipt = attachmentFallback ? null : receiptGate();

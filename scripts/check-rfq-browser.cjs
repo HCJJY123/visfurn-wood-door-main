@@ -40,6 +40,36 @@ const MIME = {
   '.woff2': 'font/woff2',
 };
 
+// Validate only a local draft. Intercept open() in memory and veto native
+// navigation too, including when the candidate handler is missing.
+async function localWhatsAppDraft(page) {
+  const anchor = page.locator('[data-vf-inline-rfq] a.vf-inline-rfq__wa');
+  await page.waitForFunction(() => !!window.visfurnWhatsAppPrefill?.prepare);
+  await anchor.focus();
+  assert.equal(await anchor.getAttribute('href'), 'https://wa.me/8618830278977');
+  await anchor.evaluate(link => {
+    const original = window.open;
+    const calls = [];
+    window.open = url => { calls.push(url); return null; };
+    const veto = event => event.preventDefault();
+    link.addEventListener('click', veto);
+    window.restoreLocalDraftCheck = () => {
+      link.removeEventListener('click', veto);
+      window.open = original;
+      delete window.restoreLocalDraftCheck;
+      return calls;
+    };
+  });
+  let urls;
+  try { await anchor.click(); }
+  finally { urls = await page.evaluate(() => window.restoreLocalDraftCheck()); }
+  assert.equal(urls.length, 1);
+  const url = new URL(urls[0]);
+  assert.equal(url.origin + url.pathname, 'https://wa.me/8618830278977');
+  assert.equal(await anchor.getAttribute('href'), 'https://wa.me/8618830278977');
+  return url.searchParams.get('text') || '';
+}
+
 function startDistServer() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
@@ -564,10 +594,10 @@ async function checkConsentSubmission(browser,base,report,viewport,scenario) {
       await page.fill('[data-vf-inline-rfq] input[name="quantity"]', '120 sets');
       await page.fill('[data-vf-inline-rfq] textarea[name="requirements"]', 'Need WPC frames');
 
-      // B02: Verify WhatsApp link dynamically includes typed country & quantity (trigger focusin/pointerdown via prepare without navigating)
-      await page.focus('[data-vf-inline-rfq] a.vf-inline-rfq__wa');
-      const waHref = await page.getAttribute('[data-vf-inline-rfq] a.vf-inline-rfq__wa', 'href');
-      const waMsg = decodeURIComponent(new URL(waHref).searchParams.get('text') || '');
+      // B02: the private draft exists only on activation.
+      const waMsg = await localWhatsAppDraft(page);
+      assert.match(waMsg, /Need WPC frames/);
+      assert.doesNotMatch(waMsg, /proj@example.com/);
       assert.match(waMsg, /Saudi Arabia/, `B02: Inline WhatsApp message must include typed country, got: ${waMsg}`);
       assert.match(waMsg, /120 sets/, `B02: Inline WhatsApp message must include typed quantity, got: ${waMsg}`);
 
@@ -689,9 +719,7 @@ async function checkConsentSubmission(browser,base,report,viewport,scenario) {
           await page.fill('[data-vf-inline-rfq] input[name="country"]', 'United Arab Emirates');
           await page.locator('[data-vf-inline-rfq] details').evaluate(el=>el.open=true);
       await page.fill('[data-vf-inline-rfq] input[name="quantity"]', '60 sets');
-          await page.focus('[data-vf-inline-rfq] a.vf-inline-rfq__wa');
-          const waHref = await page.getAttribute('[data-vf-inline-rfq] a.vf-inline-rfq__wa', 'href');
-          const waMsg = decodeURIComponent(new URL(waHref).searchParams.get('text') || '');
+          const waMsg = await localWhatsAppDraft(page);
           assert.match(waMsg, /United Arab Emirates/);
           assert.match(waMsg, /60 sets/);
         }

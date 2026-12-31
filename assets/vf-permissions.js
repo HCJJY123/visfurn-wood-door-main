@@ -31,10 +31,10 @@
   };
   const publicPath=path=>paths.has(path.replace(/(?:\/index\.html|\.html|\/)$/,'')||'/');
   const ads=()=>state.split('-').includes('ads');
-  function suitable(strict=false) {
-    if (!publicPath(loc.pathname) || (loc.hash && !fields.anchor.includes(loc.hash.slice(1)))) return false;
+  function suitable(strict=false, url=loc) {
+    if (!publicPath(url.pathname) || (url.hash && !fields.anchor.includes(url.hash.slice(1)))) return false;
     const seen=new Set();
-    return [...new URLSearchParams(loc.search)].every(([k,v])=>{
+    return [...new URLSearchParams(url.search)].every(([k,v])=>{
       if (seen.has(k) || !v || k==='anchor') return false;
       seen.add(k);
       if (k==='source_page'||k==='product_page') return publicPath(v);
@@ -55,8 +55,19 @@
         (u.origin===host?publicPath(u.pathname):u.pathname==='/');
     } catch (_) { return false; }
   }
+  // GTM can inspect document.referrer before any custom event fires. Reject
+  // unknown paths and free text even when replay and company tags are off.
+  function eligible() {
+    if (!suitable()) return false;
+    if (cleanReferrer()) return true;
+    try {
+      const ref=new URL(d.referrer);
+      // Preserve known internal RFQ links and campaign enums, never pass on click IDs.
+      return ref.origin===host && !ref.username && !ref.password && !ref.hash && suitable(true,ref);
+    } catch (_) { return false; }
+  }
   function allowed() {
-    return running && !stopped && !blocked && state===read() && state.startsWith('yes') && suitable();
+    return running && !stopped && !blocked && state===read() && state.startsWith('yes') && eligible();
   }
   function extra(name) {
     return language==='en' && !!FEATURES[name] && allowed() && suitable(true) && state.split('-').includes(name) &&
@@ -85,15 +96,18 @@
     clearAttribution();
     w['ga-disable-G-YQ5DML88Q0']=w['ga-disable-G-GWFSDTTMQL']=true;
     if (reload) {
+      // Restrict new requests before notifying third parties. The browser may
+      // keep this document alive when a buyer chooses to finish an edited RFQ.
+      try {
+        const policy=d.createElement('meta');
+        policy.httpEquiv='Content-Security-Policy';
+        policy.content="connect-src 'self' https://formspree.io; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; frame-src 'none'";
+        d.head.append(policy);
+      } catch (_) { /* Denial and reload still take priority. */ }
       consent('update',false);
       for (const name of active) push({event:'vf_'+(name==='company'?'b2b':'clarity')+'_opt_out'});
       try { w.clarity?.('consentv2',{analytics_Storage:'denied',ad_Storage:'denied'}); } catch (_) {}
       try { w.clarity?.('stop'); } catch (_) {}
-      // Protect edited RFQs. If reload is cancelled, keep the document in a denied state.
-      const policy=d.createElement('meta');
-      policy.httpEquiv='Content-Security-Policy';
-      policy.content="connect-src 'self' https://formspree.io; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; frame-src 'none'";
-      d.head.append(policy);
       if (dirty) w.addEventListener('beforeunload', e=>{e.preventDefault();e.returnValue='';},{once:true});
       w.location.reload();
     }
@@ -101,10 +115,10 @@
   function sync() {
     if (stopped || !mounted) return;
     const next=read();
-    if (running && (next!==state || !suitable())) { stop(); return; }
+    if (running && (next!==state || !eligible())) { stop(); return; }
     state=next;
     draw();
-    if (!state.startsWith('yes') || !suitable() || d.prerendering || d.visibilityState!=='visible') return;
+    if (!state.startsWith('yes') || !eligible() || d.prerendering || d.visibilityState!=='visible') return;
     if (!running) {
       if (w.google_tag_manager || d.querySelector('script[src*="googletagmanager.com/gtm.js"]')) return;
       // No pre-consent event backlog. The original three legacy snippets stay inert.
