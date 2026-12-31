@@ -127,12 +127,15 @@ async function chooseConsent(page,calls,choice,expected) {
   } else {
     await ui.waitFor({state:'visible',timeout:3500});
     assert.equal(await ui.evaluate(e=>e.open),true);
-    const box=ui.getByRole('checkbox');
-    assert.equal(await box.count(),1);
-    assert.equal(await box.isChecked(),false);
-    if(choice==='ads') await box.check();
+    const ads=ui.getByRole('checkbox',{name:/Google Ads/});
+    const replay=ui.getByRole('checkbox',{name:/Microsoft Clarity/});
+    assert.equal(await ui.getByRole('checkbox').count(),2);
+    assert.equal(await ads.isChecked(),false);
+    assert.equal(await replay.isChecked(),false);
+    if(choice==='ads') await ads.check();
+    if(choice==='replay') await replay.check();
     if(choice==='decline') await ui.getByRole('button',{name:'Decline all'}).click();
-    if(choice==='analytics'||choice==='ads') await ui.getByRole('button',{name:'Allow measurement'}).click();
+    if(choice==='analytics'||choice==='ads'||choice==='replay') await ui.getByRole('button',{name:'Allow measurement'}).click();
     assert.equal(await page.evaluate(()=>window.vfConsent.allowed()),expected);
     assert.equal(await page.evaluate(()=>window.vfConsent.ads()),expected&&choice==='ads');
   }
@@ -145,7 +148,12 @@ async function chooseConsent(page,calls,choice,expected) {
     storage:localStorage.getItem('vf_landing_v3')||''
   }));
   assert.equal(snapshot.events.filter(n=>n==='gtm.js').length,Number(expected));
-  assert.equal(snapshot.events.some(n=>n==='vf_clarity_opt_in'||n==='vf_b2b_opt_in'),false);
+  assert.equal(snapshot.events.includes('vf_b2b_opt_in'),false);
+  assert.equal(snapshot.events.filter(n=>n==='vf_clarity_opt_in').length,Number(choice==='replay'));
+  if(choice==='replay') {
+    assert.equal(await page.locator('body').getAttribute('data-clarity-mask'),'true');
+    assert.equal(await page.evaluate(()=>window.vfConsent.extra('replay')),true);
+  }
   assert.doesNotMatch(snapshot.storage,/test123|wpc999|MOCK_AD_CLICK/);
   if(expected){
     assert.equal(snapshot.states.length,2);
@@ -313,6 +321,7 @@ async function checkConsentSubmission(browser,base,report,viewport,scenario) {
         {label:'undecided',route:'/contact',query:campaign,choice:'none',expected:false,source:''},
         {label:'declined',route:'/contact',query:campaign,choice:'decline',expected:false,source:''},
         {label:'email',route:'/contact',query:campaign,choice:'analytics',expected:true,source:'outreach'},
+        {label:'replay',route:'/contact',query:campaign,choice:'replay',expected:true,source:'outreach'},
         {label:'no_ads',route:'/contact',query:click,choice:'analytics',expected:false,source:''},
         {label:'ads',route:'/contact',query:click,choice:'ads',expected:true,source:'google'},
         {label:'inline_ads',route:'/products/wpc-doors',query:click,choice:'ads',expected:true,source:'google'},

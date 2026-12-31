@@ -1,8 +1,8 @@
-// VISFURN only. No technical integration with either optional provider until explicitly enabled.
+// VISFURN only. Offer replay as a separate unchecked choice. GTM owns the provider loader.
 (() => {
   'use strict';
   const w = window, d = document, loc = w.location;
-  const FEATURES = { replay: false, company: false };
+  const FEATURES = { replay: true, company: false };
   const key = 'vf_measurement_20261231_v1', veto = key+'_blocked';
   const host = 'https://www.visfurn.com';
   if (w.vfConsent || w.top !== w.self || loc.origin !== host || w.navigator.webdriver ||
@@ -69,10 +69,13 @@
   function allowed() {
     return running && !stopped && !blocked && state===read() && state.startsWith('yes') && eligible();
   }
+  function optionalPage() {
+    return language==='en' && suitable(true) && cleanReferrer() &&
+      !/\/(?:quote-request-success|thank-you|receipt|privacy)(?:$|[/.])/i.test(loc.pathname);
+  }
   function extra(name) {
-    return language==='en' && !!FEATURES[name] && allowed() && suitable(true) && state.split('-').includes(name) &&
-      !/\/(?:quote-request-success|thank-you|receipt|privacy)(?:$|[/.])/i.test(loc.pathname) &&
-      cleanReferrer() && !d.prerendering && d.visibilityState==='visible';
+    return !!FEATURES[name] && allowed() && optionalPage() && state.split('-').includes(name) &&
+      !d.prerendering && d.visibilityState==='visible';
   }
   function push(event) {
     try { w.dataLayer.push(event); } catch (_) { /* Never interrupt site navigation or a form. */ }
@@ -115,7 +118,8 @@
   function sync() {
     if (stopped || !mounted) return;
     const next=read();
-    if (running && (next!==state || !eligible())) { stop(); return; }
+    // A click identifier may be valid for Ads but must not be recorded in an active replay.
+    if (running && (next!==state || !eligible() || (active.size && !optionalPage()))) { stop(); return; }
     state=next;
     draw();
     if (!state.startsWith('yes') || !eligible() || d.prerendering || d.visibilityState!=='visible') return;
@@ -180,7 +184,7 @@
     title.style.cursor='pointer';
     add(root,'p',words[1]);
     const controls={};
-    for (const [name,text] of [['ads',words[6]],['replay','Microsoft Clarity heatmaps and session replay'],['company','Leadfeeder by Dealfront uses IP, network and pages viewed to identify organisations for B2B follow-up']]) {
+    for (const [name,text] of [['ads',words[6]],['replay','Also allow Microsoft Clarity cookies, heatmaps and session replay'],['company','Leadfeeder by Dealfront uses IP, network and pages viewed to identify organisations for B2B follow-up']]) {
       // Additional options stay off outside English until translated and reviewed.
       if (name!=='ads' && (!FEATURES[name] || language!=='en')) continue;
       const label=add(root,'label');
