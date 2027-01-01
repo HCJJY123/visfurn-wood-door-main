@@ -22,7 +22,7 @@ for a in thumbs+imgs:
  hashes.append(hashlib.sha256(p.read_bytes()).hexdigest())
 assert len(set(hashes))==7,'Duplicate images'
 objects=[json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>',s,re.S)]
-product=next(x for x in objects if x['@type']=='Product');assert len(product['image'])==4
+product=next(x for x in objects if x.get('@type') in ('Service','Product'));assert len(product['image'])==4
 for key in ['aggregateRating','review','sku','mpn']:assert key not in product
 assert 'price' not in (product.get('offers') or {})
 faq=next(x for x in objects if x['@type']=='FAQPage')

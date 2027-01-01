@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       BASE: ${{ github.event.deployment_status.environment_url }}
-      PAGES: "/es/puertas-para-proyectos /solutions/door-schedule-quotation /contact / /products/interior-doors/white-moulded-solid-wood /products/hospital-doors /products/hospital-doors/modern-laboratory-door /products/hospital-doors/automatic-hermetic-sliding-door"
+      PAGES: "/es/puertas-para-proyectos /door-schedule-quote /contact / /products/interior-doors/white-moulded-solid-wood /products/hospital-doors /products/hospital-doors/modern-laboratory-door /products/hospital-doors/automatic-hermetic-sliding-door"
       FILES: "/assets/images/products/hospital-doors/responsive/automatic-hermetic-sliding-door-front-1200.webp /assets/styles-v3-pdp-fix.css /sitemap.xml /llms.txt /assets/main.js /robots.txt /2ad5155b9f4d0513e7f5dd67940e8a13.txt /downloads/door-schedule-template.csv /assets/content/asset-path-rules.json"
       PRIVATE: "/AGENTS.md /.github/workflows/preview-acceptance.yml /scripts/check-es-latam-landing.py /.vercelignore /download-log.txt /.gitignore /.DS_Store /images/.DS_Store /source/.vercel/output/config.json /source/.vercel/output/static/robots.txt"
       PW: "playwright@1.47.2"
@@ -35,6 +35,8 @@ jobs:
               if file.split('/')[0] in {'source','src','scripts','performance','docs','templates','dist','node_modules'}:
                   continue
               path = ('/' + file[:-5]).removesuffix('/index') or '/'
+              if path == '/solutions/door-schedule-quotation':
+                  continue
               if path not in pages:
                   pages.append(path)
           with open(os.environ['GITHUB_ENV'], 'a') as f:
@@ -97,7 +99,7 @@ jobs:
               failed=1
             fi
           }
-          check /solutions/door-schedule-quotation "hreflang=[\"']es" "solutions_hreflang_es"
+          check /door-schedule-quote "hreflang=[\"']es" "solutions_hreflang_es"
           check /es/puertas-para-proyectos "hreflang=[\"']en" "es_hreflang_en"
           check /es/puertas-para-proyectos "<html[^>]*lang=[\"']es" "es_html_lang"
           check /contact "gclid" "contact_gclid_markup"
