@@ -288,9 +288,35 @@
     const words=messages[language] || messages.en;
     const root=add(d.body,'details');
     root.id='vf-privacy-controls';
-    root.style.cssText='margin:0 auto;padding:12px 16px;max-width:65rem;background:white;color:#152436;font:1rem/1.45 system-ui;position:relative';
+    add(d.body,'style',`
+      #vf-privacy-controls {
+        position:fixed; z-index:90; left:max(12px,env(safe-area-inset-left));
+        bottom:calc(14px + env(safe-area-inset-bottom)); margin:0;
+        max-width:calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
+        box-sizing:border-box; background:#fff; color:#20382b; border:1px solid #ccd6ce;
+        border-radius:24px; box-shadow:0 3px 16px #10281920; font:14px/1.45 system-ui;
+      }
+      body.vf-mobile-actions-visible #vf-privacy-controls { bottom:calc(88px + env(safe-area-inset-bottom)); }
+      #vf-privacy-controls > summary {
+        cursor:pointer; padding:12px 15px; font:600 13px/20px system-ui;
+      }
+      #vf-privacy-controls[open] {
+        width:380px; border-radius:16px; padding:0 16px 14px; overflow:auto;
+        max-height:68vh; max-height:min(68dvh,calc(100dvh - 106px - env(safe-area-inset-bottom)));
+      }
+      #vf-privacy-controls[open] > summary {
+        position:sticky; top:0; padding-inline:0; background:white; border-bottom:1px solid #dde5df;
+      }
+      #vf-privacy-controls p, #vf-privacy-controls label {font:inherit; color:inherit; margin:10px 0}
+      #vf-privacy-controls label {display:flex; gap:8px; align-items:flex-start}
+      #vf-privacy-controls input {flex:none; width:17px; height:17px; margin:2px 0; accent-color:#314d3b}
+      #vf-privacy-controls br {display:none}
+      #vf-privacy-controls a {display:block; margin-top:8px; color:inherit; text-decoration:underline}
+    `);
     const title=add(root,'summary',words[0]);
-    title.style.cursor='pointer';
+    root.addEventListener('keydown',e=>{
+      if (e.key==='Escape' && root.open) { root.open=false; title.focus(); }
+    });
     add(root,'p',words[1]);
     const controls={};
     for (const [name,text] of [['ads',words[6]],['replay','Also allow Microsoft Clarity cookies, heatmaps and session replay'],['company',companyLabels[language]]]) {
@@ -306,7 +332,7 @@
       const button=add(root,'button',words[i]);
       if (value==='no') decline=button;
       button.type='button';
-      button.style.cssText='padding:.5rem .85rem;margin:4px;border:1px solid #395568;background:white;color:#152436;cursor:pointer';
+      button.style.cssText='min-height:44px;padding:6px 10px;margin:4px 5px 0 0;border:1px solid #45614f;border-radius:9px;background:white;color:#20382b;font:600 13px system-ui;cursor:pointer';
       button.addEventListener('click',()=>save(value==='no'?value:value+Object.keys(controls).filter(k=>controls[k].checked).map(k=>'-'+k).join('')));
     }
     const link=add(root,'a',words[4]); link.href='/privacy';link.target='_blank';link.rel='noopener noreferrer';
@@ -317,14 +343,13 @@
       if (shown===signature) return;
       shown=signature;
       error.hidden=!blocked;
-      root.open=!state || blocked;
+      root.open=blocked;
       for (const name of Object.keys(controls)) controls[name].checked=state.split('-').includes(name);
       // Keep Decline available if a customer stays to finish a quotation.
       if (stopped) for (const el of root.querySelectorAll?.('button,input') || []) {
         el.disabled=el!==decline;
       }
-      if (!state || blocked) d.body.prepend(root);
-      else (d.querySelector('footer')||d.body).append(root);
+
     };
     mounted=true;
     if (!read().startsWith('yes')) clearAttribution();
