@@ -89,7 +89,7 @@ async function buildMedia({ root = process.cwd(), mode = 'next', minBytes = 2400
   let htmlPages = 0;
   if (mode === 'static') {
     const { withPermissions } = require("./marketing-consent.cjs");
-    const files = await walk(root, (file) => !path.relative(root, file).split(path.sep).some((part) => part.startsWith('.') || ['docs', 'scripts', 'performance', 'src'].includes(part)) && !/package(?:-lock)?\.json$|vercel\.json$/.test(file));
+    const files = await walk(root, (file) => !path.relative(root, file).split(path.sep).some((part) => part.startsWith('.') || ['docs', 'scripts', 'performance', 'src'].includes(part)) && !/package(?:-lock)?\.json$|vercel\.json$|middleware\.js$/.test(file));
     if (files.some(f => ["privacy.html","privacy/index.html"].includes(path.relative(root,f)))) throw Error("Review existing privacy route");
     await fs.copyFile(path.join(__dirname,"vf-privacy.html"),path.join(outputRoot,"privacy.html"));
     const imageInfo = Object.fromEntries(images.map((image) => [image.src, image]));
