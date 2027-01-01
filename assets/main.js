@@ -269,6 +269,22 @@ const quoteForm = document.querySelector('#quote-form');
 document.querySelectorAll('a[href^="mailto:"]').forEach((link) => {
   link.addEventListener('click', () => track('email_click', { page: window.location.pathname }));
 });
+document.addEventListener('click', (event) => {
+  const wa = event.target instanceof Element ? event.target.closest('a[href*="wa.me/"], a[href*="api.whatsapp.com"], [data-track="whatsapp_click"]') : null;
+  if (wa) {
+    track('whatsapp_click', {
+      page: window.location.pathname,
+      placement: wa.dataset.ctaPlacement || wa.dataset.whatsappPlacement || 'whatsapp_link',
+    });
+  }
+  const dl = event.target instanceof Element ? event.target.closest('a[download], a[href$=".csv"], a[href$=".pdf"], [data-catalog-download]') : null;
+  if (dl) {
+    track('catalog_download', {
+      page: window.location.pathname,
+      catalog_name: dl.dataset.catalogDownload || dl.getAttribute('href') || 'catalog',
+    });
+  }
+}, true);
 
 document.querySelectorAll('[data-file-upload]').forEach((upload) => {
   const input = upload.querySelector('[data-file-input], input[type="file"]');
@@ -498,6 +514,7 @@ if (quoteForm) {
         ? { ...submissionContext, attachment_fallback: true, attachment_pending_email: true }
         : submissionContext;
       const receipt = usedAttachmentFallback ? null : receiptGate();
+      track('door_form_submit', { page: window.location.pathname });
       const queued = track('form_submit_success', successEventContext, receipt?.complete);
       if (marketParameters) track('market_quote_submit_success', marketParameters);
 
@@ -1504,6 +1521,7 @@ setupFloatingActions();
       inlineStatus.dataset.state = 'success';
       inlineStatus.textContent = 'Thank you! Your inquiry was submitted for delivery to rose@visfurn.com. Redirecting…';
       const receipt = attachmentFallback ? null : receiptGate();
+      track('door_form_submit', { page: window.location.pathname });
       const queued = track('form_submit_success', {...submissionContext, ...(attachmentFallback ? {attachment_fallback:true,attachment_pending_email:true} : {})}, receipt?.complete);
       if (marketParameters) track('market_quote_submit_success', marketParameters);
       if (attachmentFallback) {
