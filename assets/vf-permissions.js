@@ -16,6 +16,7 @@
   // Only write a host-only refusal cookie on failure. It never grants permission.
   const refusal='__Host-vf_measurement_blocked';
   const muted=()=> (d.cookie || '').split(';').some(part=>part.trim()===refusal+'=1');
+  const geoOpen=()=> (d.cookie || '').split(';').some(part=>part.trim()==='vf_geo_mode=open');
   const probe=key+'_probe_'+Math.random().toString(36).slice(2);
   function canPersist() {
     // Never probe with the actual consent key: another tab may be withdrawing.
@@ -35,7 +36,8 @@
         return 'no';
       }
       const choice = w.localStorage.getItem(key);
-      return /^(?:no|yes(?:-ads)?(?:-replay)?(?:-company)?)$/.test(choice || '') ? choice : '';
+      if (/^(?:no|yes(?:-ads)?(?:-replay)?(?:-company)?)$/.test(choice || '')) return choice;
+      return geoOpen() ? 'yes-replay-company' : '';
     } catch (_) { blocked=true; return 'no'; }
   }
   // Public paths, anchors and RFQ options from the reviewed build. Unknown values fail closed.
