@@ -31,7 +31,7 @@
 .vf-shelf-main {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 20px 64px;
+  padding: 16px 20px 64px;
   color: var(--vf-ink);
 }
 .vf-shelf-section {
@@ -63,13 +63,13 @@
 /* Screen 1: Hero */
 .vf-hero-shelf {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 32px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 24px;
   align-items: center;
   background: var(--vf-surface);
   border: 1px solid var(--vf-line);
   border-radius: 18px;
-  padding: clamp(20px, 3.5vw, 36px);
+  padding: clamp(16px, 2.4vw, 24px);
   box-shadow: var(--vf-shadow);
 }
 .vf-hero-shelf h1 {
@@ -160,6 +160,7 @@
   display: block;
   width: 100%;
   height: auto;
+  max-height: 340px;
   aspect-ratio: 4 / 3;
   object-fit: cover;
 }
