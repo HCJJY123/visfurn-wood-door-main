@@ -126,6 +126,9 @@ async function chooseConsent(page,calls,choice,expected) {
     assert.equal(await page.evaluate(()=>typeof window.vfConsent),'undefined');
   } else {
     await ui.waitFor({state:'visible',timeout:3500});
+    assert.equal(await ui.evaluate(e=>e.open),false);
+    assert.equal(await ui.evaluate(e=>getComputedStyle(e).position),'fixed');
+    await ui.locator('summary').click();
     assert.equal(await ui.evaluate(e=>e.open),true);
     const ads=ui.getByRole('checkbox',{name:/Google Ads/});
     const replay=ui.getByRole('checkbox',{name:/Microsoft Clarity/});
