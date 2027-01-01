@@ -34,17 +34,17 @@
     {
       "source": "/quote-estimator",
       "destination": "/door-schedule-quote",
-      "permanent": true
+      "statusCode": 301
     },
     {
       "source": "/door-schedule",
       "destination": "/door-schedule-quote",
-      "permanent": true
+      "statusCode": 301
     },
     {
       "source": "/solutions/door-schedule-quotation",
       "destination": "/door-schedule-quote",
-      "permanent": true
+      "statusCode": 301
     },
     {
       "source": "/case-study/saudi-arabia-hotel-apartment-door-package",
